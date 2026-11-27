@@ -477,7 +477,8 @@
                         <input type="radio" v-model="voidAuthType" value="pin" class="form-radio text-red-600" />
                         <span class="ml-2 text-sm text-gray-700">PIN de supervisor</span>
                       </label>
-                      <label class="inline-flex items-center">
+                      <!-- El token de cajero no trae user_id: no hay contraseña que validar. -->
+                      <label v-if="!authStore.isCashierToken" class="inline-flex items-center">
                         <input type="radio" v-model="voidAuthType" value="password" class="form-radio text-red-600" />
                         <span class="ml-2 text-sm text-gray-700">Contraseña admin</span>
                       </label>
