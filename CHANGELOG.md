@@ -3,6 +3,16 @@
 Generado con `scripts/changelog.sh` desde los conventional commits.
 No editar a mano: los cambios se pierden en la siguiente regeneracion.
 
+## [v1.40.0] - 2026-11-30
+
+### Novedades
+
+- **pos:** campo Referido en el carrito y su interruptor en Preferencias ([`cfefc25`](https://github.com/mitienda-pe/mitiendaPOS/commit/cfefc254934aa26f879d2d15e78d9658c6273e5a))
+
+### Correcciones
+
+- **ventas:** en sesión de cajero anular solo ofrece PIN de supervisor ([`2d2d08b`](https://github.com/mitienda-pe/mitiendaPOS/commit/2d2d08b83cd939e3b00b27cfc0c54ef4d0ce25c3))
+
 ## [v1.39.0] - 2026-11-11
 
 ### Novedades
