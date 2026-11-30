@@ -37,6 +37,7 @@ import NetsuiteCustomerIssueModal from '../components/NetsuiteCustomerIssueModal
 import BonificationWarningModal from '../components/BonificationWarningModal.vue';
 import CashierAuthModal from '../components/CashierAuthModal.vue';
 import DeliveryModal from '../components/DeliveryModal.vue';
+import ReferralPicker from '../components/ReferralPicker.vue';
 import { shippingApi } from '../services/shippingApi';
 import { customersApi } from '../services/customersApi';
 import QuantityStepperInput from '../components/QuantityStepperInput.vue';
@@ -926,6 +927,7 @@ const resumeSavedSale = async (sale) => {
   cartStore.deliveryAddress = sale.deliveryAddress ? { ...sale.deliveryAddress } : null;
   cartStore.shippingQuote = sale.shippingQuote ? { ...sale.shippingQuote } : null;
   cartStore.paymentMode = 'immediate';
+  cartStore.referral = sale.referral ? { ...sale.referral } : null;
   await refreshShippingQuote();
 
   // Marcar como guardada (no tiene cambios sin guardar)
@@ -1533,6 +1535,9 @@ const handlePaymentCompleted = async () => {
       notes: '', // Campo para notas adicionales
       // Promociones V2: cupón ingresado por el cajero (el backend nativo lo valida y aplica).
       v2_coupon_codes: cartStore.couponCode ? [cartStore.couponCode] : [],
+      // Referido elegido por el cajero. Se manda aunque la tienda haya apagado el
+      // campo después de elegirlo: el servidor lo valida igual.
+      referral_code: cartStore.referral?.code || null,
       // Entrega. En mostrador es { mode: 'mostrador' } y el backend no hace nada.
       // El costo de envío NO va acá: lo resuelve el servidor con el tarifario de la
       // tienda (PosShippingResolver). `shipping_cost_quoted` es solo lo que vio el
@@ -2250,6 +2255,7 @@ const autoSaveSale = () => {
     deliveryMode: cartStore.deliveryMode,
     deliveryAddress: cartStore.deliveryAddress ? { ...cartStore.deliveryAddress } : null,
     shippingQuote: cartStore.shippingQuote ? { ...cartStore.shippingQuote } : null,
+    referral: cartStore.referral ? { ...cartStore.referral } : null,
   };
 
   // Si ya existe un ID para esta venta, actualizar en lugar de crear una nueva
@@ -2865,6 +2871,9 @@ const getPaymentMethodName = (method) => {
                   {{ couponFeedback.message }}
                 </p>
               </div>
+
+              <!-- Referido (doctor, afiliado): solo si la tienda lo pide en Preferencias -->
+              <ReferralPicker v-if="authStore.canReferral" />
 
               <!-- Pagos Parciales -->
               <div v-if="payments.length > 0" class="mt-4">

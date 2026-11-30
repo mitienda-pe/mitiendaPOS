@@ -3,7 +3,7 @@
     <div class="mb-6">
       <h1 class="text-2xl font-bold text-gray-800">Preferencias</h1>
       <p class="text-sm text-gray-500 mt-1">
-        Moneda, límites de monto y entrega que aplican a tus ventas.
+        Moneda, límites de monto, entrega y referidos que aplican a tus ventas.
       </p>
     </div>
 
@@ -69,6 +69,28 @@
         </p>
       </section>
 
+      <section class="bg-white rounded-lg shadow-sm p-5">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">Referidos</h2>
+
+        <label class="inline-flex items-center gap-2" :class="canEnableReferral ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'">
+          <input
+            v-model="form.tiendageneral_sw_pos_referido"
+            type="checkbox"
+            :disabled="!canEnableReferral"
+            class="rounded text-primary-600 focus:ring-primary-500 h-4 w-4"
+          />
+          <span class="text-sm text-gray-700">Registrar el referido de la venta</span>
+        </label>
+
+        <p v-if="canEnableReferral" class="text-xs text-gray-400 mt-2">
+          El carrito muestra un campo opcional para elegir al referidor (doctor, afiliado) que trajo
+          la venta. Los códigos son los mismos de la tienda virtual y se administran en Marketing &gt; Referidos.
+        </p>
+        <p v-else class="text-xs text-amber-600 mt-2">
+          {{ referralBlockReason }}.
+        </p>
+      </section>
+
       <div class="flex justify-end">
         <button type="submit" :disabled="saving" class="btn-primary">
           {{ saving ? 'Guardando...' : 'Guardar cambios' }}
@@ -98,11 +120,17 @@ const currencies = ref([]);
 const deliveryBlockReason = ref(null);
 const canEnableDelivery = computed(() => deliveryBlockReason.value === null);
 
+// Igual que el envío: la API dice si el plan incluye el módulo de referidos.
+// Si ya estaba encendido se deja apagar aunque el plan haya cambiado.
+const referralBlockReason = ref(null);
+const canEnableReferral = computed(() => referralBlockReason.value === null || form.tiendageneral_sw_pos_referido);
+
 const form = reactive({
   moneda_id: 1,
   tiendageneral_montominimo: 0,
   tiendageneral_montomaximo: 100000,
   tiendageneral_sw_pos_entregaadomicilio: false,
+  tiendageneral_sw_pos_referido: false,
 });
 
 const showMessage = (text, type = 'success') => {
@@ -125,6 +153,8 @@ const loadData = async () => {
       form.tiendageneral_montomaximo = config.tiendageneral_montomaximo != null ? Number(config.tiendageneral_montomaximo) : 100000;
       form.tiendageneral_sw_pos_entregaadomicilio = Number(config.tiendageneral_sw_pos_entregaadomicilio) === 1;
       deliveryBlockReason.value = config.pos_delivery_config_reason ?? null;
+      form.tiendageneral_sw_pos_referido = Number(config.tiendageneral_sw_pos_referido) === 1;
+      referralBlockReason.value = config.pos_referral_config_reason ?? null;
     }
   } catch (e) {
     showMessage('No se pudieron cargar las preferencias.', 'error');
@@ -142,9 +172,11 @@ const handleSave = async () => {
       tiendageneral_montominimo: form.tiendageneral_montominimo,
       tiendageneral_montomaximo: form.tiendageneral_montomaximo,
       tiendageneral_sw_pos_entregaadomicilio: form.tiendageneral_sw_pos_entregaadomicilio ? 1 : 0,
+      tiendageneral_sw_pos_referido: form.tiendageneral_sw_pos_referido ? 1 : 0,
     });
     if (updated) {
       deliveryBlockReason.value = updated.pos_delivery_config_reason ?? null;
+      referralBlockReason.value = updated.pos_referral_config_reason ?? null;
     }
     // `pos_delivery_enabled` se resuelve en /pos/access y queda cacheado en
     // selectedStore desde el login. Sin este refresh, el toggle de entrega no

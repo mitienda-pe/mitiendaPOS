@@ -64,7 +64,12 @@ export const useCartStore = defineStore('cart', {
     shippingQuote: null,
 
     // 'immediate' = se cobra ahora en caja. 'cod' = contra-entrega (solo domicilio).
-    paymentMode: 'immediate'
+    paymentMode: 'immediate',
+
+    // Referido (doctor, afiliado) que trajo la venta: { code, name }. Solo se
+    // pide si la tienda lo activó en Preferencias. No toca precios ni el cobro;
+    // el servidor valida el código al registrar la venta.
+    referral: null
   }),
 
   getters: {
@@ -840,6 +845,7 @@ export const useCartStore = defineStore('cart', {
       this.deliveryAddress = null;
       this.shippingQuote = null;
       this.paymentMode = 'immediate';
+      this.referral = null;
     },
 
     /**
@@ -865,6 +871,7 @@ export const useCartStore = defineStore('cart', {
         deliveryAddress: this.deliveryAddress ? { ...this.deliveryAddress } : null,
         shippingQuote: this.shippingQuote ? { ...this.shippingQuote } : null,
         paymentMode: this.paymentMode,
+        referral: this.referral ? { ...this.referral } : null,
         timestamp: new Date().toISOString()
       };
     },
@@ -889,7 +896,15 @@ export const useCartStore = defineStore('cart', {
       this.deliveryAddress = snapshot.deliveryAddress ? { ...snapshot.deliveryAddress } : null;
       this.shippingQuote = snapshot.shippingQuote ? { ...snapshot.shippingQuote } : null;
       this.paymentMode = snapshot.paymentMode || 'immediate';
+      this.referral = snapshot.referral ? { ...snapshot.referral } : null;
       this.unsavedChanges = false;
+    },
+
+    // ========== Referido ==========
+
+    setReferral(referral) {
+      this.referral = referral?.code ? { code: referral.code, name: referral.name || referral.code } : null;
+      this.unsavedChanges = true;
     },
 
     // ========== Entrega ==========

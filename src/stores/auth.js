@@ -51,6 +51,8 @@ const normalizeAccessFlags = (access) => {
     // en el ERP). El motivo se muestra al cajero cuando está apagado.
     delivery: !!a.pos_delivery_enabled,
     deliveryDisabledReason: a.pos_delivery_disabled_reason ?? null,
+    // Referido en el carrito: interruptor de Preferencias + módulo de referidos.
+    referral: !!a.pos_referral_enabled,
   };
 };
 
@@ -124,6 +126,7 @@ export const useAuthStore = defineStore('auth', {
     canPaymentMethods() { return !!this.accessFlags.paymentMethods; },
     canBranchStock() { return !!this.accessFlags.branchStock; },
     canDelivery() { return !!this.accessFlags.delivery; },
+    canReferral() { return !!this.accessFlags.referral; },
     canNetsuite() {
       return !!this.accessFlags.netsuite || !!this.selectedStore?.netsuite_enabled;
     },
