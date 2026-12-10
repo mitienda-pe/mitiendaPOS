@@ -20,7 +20,11 @@ export const ordersApi = {
 
       // Re-throw with better error info
       if (error.response?.data) {
-        throw new Error(error.response.data.message || JSON.stringify(error.response.data));
+        // Conservar `response`: POS.vue lee de ahí `unavailable_items` para
+        // abrir el modal de stock. Sin esto el cajero veía el JSON crudo.
+        const wrapped = new Error(error.response.data.message || JSON.stringify(error.response.data));
+        wrapped.response = error.response;
+        throw wrapped;
       }
       throw error;
     }
@@ -54,7 +58,11 @@ export const ordersApi = {
       console.error('❌ [ordersApi] Error creating native order:', error);
       console.error('❌ [ordersApi] Error response data:', error.response?.data);
       if (error.response?.data) {
-        throw new Error(error.response.data.message || JSON.stringify(error.response.data));
+        // Conservar `response`: POS.vue lee de ahí `unavailable_items` para
+        // abrir el modal de stock. Sin esto el cajero veía el JSON crudo.
+        const wrapped = new Error(error.response.data.message || JSON.stringify(error.response.data));
+        wrapped.response = error.response;
+        throw wrapped;
       }
       throw error;
     }
@@ -147,7 +155,11 @@ export const ordersApi = {
     } catch (error) {
       // Re-throw with better error info
       if (error.response?.data) {
-        throw new Error(error.response.data.message || JSON.stringify(error.response.data));
+        // Conservar `response`: POS.vue lee de ahí `unavailable_items` para
+        // abrir el modal de stock. Sin esto el cajero veía el JSON crudo.
+        const wrapped = new Error(error.response.data.message || JSON.stringify(error.response.data));
+        wrapped.response = error.response;
+        throw wrapped;
       }
       throw error;
     }
@@ -187,7 +199,11 @@ export const ordersApi = {
       console.error('❌ [ordersApi] Error response:', error.response?.data);
       // Re-throw with better error info
       if (error.response?.data) {
-        throw new Error(error.response.data.message || JSON.stringify(error.response.data));
+        // Conservar `response`: POS.vue lee de ahí `unavailable_items` para
+        // abrir el modal de stock. Sin esto el cajero veía el JSON crudo.
+        const wrapped = new Error(error.response.data.message || JSON.stringify(error.response.data));
+        wrapped.response = error.response;
+        throw wrapped;
       }
       throw error;
     }

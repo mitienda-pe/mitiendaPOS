@@ -8,8 +8,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
           <div>
-            <h3 class="text-xl font-bold">Productos No Disponibles</h3>
-            <p class="text-sm opacity-90">No se puede completar la venta</p>
+            <h3 class="text-xl font-bold">{{ isConnectionIssue ? 'No se pudo consultar el inventario' : 'Productos No Disponibles' }}</h3>
+            <p class="text-sm opacity-90">{{ isConnectionIssue ? 'La venta no se registró y no se cobró' : 'No se puede completar la venta' }}</p>
           </div>
         </div>
         <button
@@ -91,7 +91,11 @@
             </svg>
             <div class="text-sm text-primary-800">
               <p class="font-medium mb-1">Para continuar:</p>
-              <ul class="list-disc list-inside space-y-1 ml-2">
+              <ul v-if="isConnectionIssue" class="list-disc list-inside space-y-1 ml-2">
+                <li>El carrito se conserva: vuelve a cobrar en unos segundos</li>
+                <li>Si sigue fallando, contacta al administrador</li>
+              </ul>
+              <ul v-else class="list-disc list-inside space-y-1 ml-2">
                 <li>Retira los productos indicados del carrito</li>
                 <li>Contacta al administrador si necesitas ayuda</li>
               </ul>
@@ -116,7 +120,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
   isVisible: {
@@ -141,6 +145,13 @@ const isSystemError = (reason) => {
           'no_inventory_numbers', 'api_error', 'config_error', 'system_error',
           'assembly_item', 'kit_item', 'service_item'].includes(reason);
 };
+
+// Falla de conexión con el inventario (no es falta de stock): pedir reintento,
+// no que retiren productos.
+const isConnectionIssue = computed(() =>
+  props.unavailableItems.length > 0 &&
+  props.unavailableItems.every((item) => ['api_error', 'system_error'].includes(item.reason))
+);
 
 // Close on ESC key
 watch(() => props.isVisible, (newVal) => {
