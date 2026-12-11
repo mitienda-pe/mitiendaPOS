@@ -127,16 +127,41 @@
         </div>
       </div>
 
-      <!-- Venta contra-entrega sin cobrar -->
+      <!-- Venta POS sin cobrar: contra-entrega o link de Mercado Pago -->
       <div v-if="isPendingCollection" class="mb-4 bg-amber-50 border-l-4 border-amber-500 p-4 rounded">
         <div class="flex">
           <svg class="h-5 w-5 text-amber-500 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <p class="text-amber-800">
-            <span class="font-semibold">Pendiente de cobro.</span>
-            Se debe cobrar S/ {{ amountToCollect.toFixed(2) }} al momento de la entrega.
-          </p>
+          <div class="flex-1">
+            <p v-if="mpLink" class="text-amber-800">
+              <span class="font-semibold">Pendiente de pago con link de Mercado Pago.</span>
+              {{ mpLinkStatusText }}
+            </p>
+            <p v-else class="text-amber-800">
+              <span class="font-semibold">Pendiente de cobro.</span>
+              Se debe cobrar S/ {{ amountToCollect.toFixed(2) }} al momento de la entrega.
+            </p>
+
+            <div v-if="mpLink && mpLink.estado === 'pendiente'" class="mt-3 flex flex-wrap gap-2">
+              <button type="button" @click="copyMpLink"
+                class="px-3 py-1.5 text-sm rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+                {{ mpLinkCopied ? 'Copiado' : 'Copiar link' }}
+              </button>
+              <a :href="mpLinkWhatsapp" target="_blank" rel="noopener"
+                class="px-3 py-1.5 text-sm rounded-md bg-green-600 text-white hover:bg-green-700">
+                Enviar por WhatsApp
+              </a>
+            </div>
+
+            <div v-if="canUseMercadoPago && (!mpLink || mpLink.estado !== 'pendiente')" class="mt-3">
+              <button type="button" @click="generateMpLink" :disabled="mpLinkLoading"
+                class="px-3 py-1.5 text-sm rounded-md border border-primary-600 text-primary-700 bg-white hover:bg-primary-50 disabled:opacity-50">
+                {{ mpLinkLoading ? 'Generando…' : (mpLink ? 'Generar nuevo link de Mercado Pago' : 'Cobrar con link de Mercado Pago') }}
+              </button>
+            </div>
+            <p v-if="mpLinkError" class="mt-2 text-sm text-red-600">{{ mpLinkError }}</p>
+          </div>
         </div>
       </div>
 
@@ -420,7 +445,9 @@
             </div>
 
             <p class="text-xs text-gray-500 mt-3">
-              El cobro se registra en el turno de caja abierto. El comprobante ya fue emitido al crear la venta.
+              El cobro se registra en el turno de caja abierto.
+              <template v-if="mpLink">El comprobante se emite al registrar el cobro y el link de Mercado Pago queda anulado.</template>
+              <template v-else>El comprobante ya fue emitido al crear la venta.</template>
             </p>
 
             <p v-if="collectError" class="mt-3 text-sm text-red-600">{{ collectError }}</p>
@@ -562,6 +589,8 @@ import { useAuthStore } from '../stores/auth';
 import { useBillingStore } from '../stores/billing';
 import { useCashierStore } from '../stores/cashier';
 import { shippingApi } from '../services/shippingApi';
+import { mercadoPagoPosApi, mpWhatsappUrl } from '../services/mercadoPagoPosApi';
+import { usePaymentMethodsStore } from '../stores/paymentMethods';
 import { useThermalPrinter } from '../composables/useThermalPrinter';
 import { getPaperFormat } from '@/config/printerConfig';
 
@@ -600,8 +629,94 @@ const collectLoading = ref(false);
 const collectError = ref(null);
 const collectSuccess = ref(null);
 
-// Una venta POS impaga es siempre contra-entrega: el POS no registra ventas de
-// mostrador sin cobrar. Estado 2 = pendiente.
+// Link de Mercado Pago de la venta impaga (si se cobró o se cobrará con link).
+const paymentMethodsStore = usePaymentMethodsStore();
+const mpLink = ref(null);
+const mpLinkLoading = ref(false);
+const mpLinkError = ref(null);
+const mpLinkCopied = ref(false);
+
+const canUseMercadoPago = computed(() => !!paymentMethodsStore.byCode['mercadopago']);
+
+const mpLinkStatusText = computed(() => {
+  if (!mpLink.value) return '';
+  const monto = `S/ ${Number(mpLink.value.monto).toFixed(2)}`;
+  switch (mpLink.value.estado) {
+    case 'pendiente': {
+      const vence = mpLink.value.expira_en
+        ? new Date(String(mpLink.value.expira_en).replace(' ', 'T')).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })
+        : '';
+      const rechazo = mpLink.value.mp_status === 'rejected' ? ' El último intento fue rechazado; el cliente puede reintentar.' : '';
+      return `Esperando el pago de ${monto}${vence ? ` (vence ${vence})` : ''}.${rechazo}`;
+    }
+    case 'expirado':
+      return 'El link venció sin pago. Genera uno nuevo, cobra por otro medio o anula la venta.';
+    case 'cancelado':
+      return 'El link fue anulado.';
+    default:
+      return '';
+  }
+});
+
+const mpLinkWhatsapp = computed(() =>
+  mpLink.value?.url
+    ? mpWhatsappUrl(mpLink.value.url, `S/ ${Number(mpLink.value.monto).toFixed(2)}`, order.value?.customer?.phone || '')
+    : '#'
+);
+
+const loadMpLink = async () => {
+  mpLink.value = null;
+  if (!isPendingCollection.value) return;
+  const result = await mercadoPagoPosApi.getOrderLink(order.value.id);
+  if (!result.success) return;
+  mpLink.value = result.data || null;
+  // La consulta registra el pago si Mercado Pago ya lo confirmó: recargar
+  // para mostrar la venta cobrada. Una sola vez: si el registro falló, la venta
+  // sigue pendiente y recargar de nuevo sería un bucle.
+  if (mpLink.value?.estado === 'pagado' && !mpLinkReloaded) {
+    mpLinkReloaded = true;
+    await loadOrderDetail();
+  } else if (mpLink.value?.estado === 'pagado') {
+    mpLinkError.value = 'Mercado Pago confirmó el pago, pero no se pudo registrar en la venta. Avisa a soporte.';
+  }
+};
+let mpLinkReloaded = false;
+
+const generateMpLink = async () => {
+  mpLinkLoading.value = true;
+  mpLinkError.value = null;
+  try {
+    const result = await mercadoPagoPosApi.createOrderLink(order.value.id, {
+      cajero_id: cashierStore.cashier?.empleado_id ?? null,
+    });
+    if (!result.success) {
+      // 409 con datos = el cliente ya pagó el link anterior.
+      if (result.status === 409 && result.data?.estado === 'pagado') {
+        await loadOrderDetail();
+        return;
+      }
+      mpLinkError.value = result.error;
+      return;
+    }
+    mpLink.value = result.data;
+  } finally {
+    mpLinkLoading.value = false;
+  }
+};
+
+const copyMpLink = async () => {
+  if (!mpLink.value?.url) return;
+  try {
+    await navigator.clipboard.writeText(mpLink.value.url);
+    mpLinkCopied.value = true;
+    setTimeout(() => { mpLinkCopied.value = false; }, 2000);
+  } catch {
+    mpLinkCopied.value = false;
+  }
+};
+
+// Una venta POS impaga es contra-entrega o se cobra con link de Mercado Pago.
+// Estado 2 = pendiente.
 const isPendingCollection = computed(() => {
   if (!order.value) return false;
   const origen = (order.value.source || '').toLowerCase();
@@ -710,6 +825,7 @@ const loadOrderDetail = async () => {
         created_at: response.tiendaventa_fecha || response.date_created,
         _rawDetail: response
       };
+      loadMpLink();
     } else {
       error.value = 'No se encontró la venta';
     }
@@ -1270,9 +1386,11 @@ const confirmSendEmail = async () => {
 };
 
 // === Void order functions ===
+// También se anula una venta POS pendiente de cobro (el pedido se cayó): se
+// repone el stock y, si tenía link de Mercado Pago, el link queda anulado.
 const canVoidOrder = () => {
   return order.value &&
-         order.value.status == 1 &&
+         (order.value.status == 1 || order.value.status == 2) &&
          order.value.source === 'pos';
 };
 
@@ -1414,5 +1532,6 @@ const formatDate = (dateString) => {
 
 onMounted(() => {
   loadOrderDetail();
+  paymentMethodsStore.fetchActive();
 });
 </script>

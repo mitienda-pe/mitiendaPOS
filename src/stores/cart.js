@@ -64,6 +64,7 @@ export const useCartStore = defineStore('cart', {
     shippingQuote: null,
 
     // 'immediate' = se cobra ahora en caja. 'cod' = contra-entrega (solo domicilio).
+    // 'mp_link' = se registra impaga y se cobra con link de Mercado Pago.
     paymentMode: 'immediate',
 
     // Referido (doctor, afiliado) que trajo la venta: { code, name }. Solo se
@@ -180,6 +181,7 @@ export const useCartStore = defineStore('cart', {
 
     // Contra-entrega: la venta se registra sin pago y se cobra al entregar.
     isCod: (state) => state.paymentMode === 'cod',
+    isMpLink: (state) => state.paymentMode === 'mp_link',
 
     // Costo de envío a mostrar. Solo aplica a domicilio; en mostrador es 0 aunque
     // haya quedado una cotización de un cambio de modalidad a mitad de la venta.
@@ -935,8 +937,10 @@ export const useCartStore = defineStore('cart', {
       this.unsavedChanges = true;
     },
 
+    // 'mp_link' = la venta se registra impaga y se cobra con un link de Mercado
+    // Pago que se manda por WhatsApp (vale en mostrador y en reparto).
     setPaymentMode(mode) {
-      this.paymentMode = mode === 'cod' ? 'cod' : 'immediate';
+      this.paymentMode = ['cod', 'mp_link'].includes(mode) ? mode : 'immediate';
     },
 
     /**

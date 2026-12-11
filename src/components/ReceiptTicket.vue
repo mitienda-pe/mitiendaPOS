@@ -155,14 +155,14 @@
         </div>
       </div>
 
-      <!-- Contra-entrega: el repartidor cobra al entregar. Reemplaza al bloque de
-           pagos porque no hay ninguno registrado. -->
+      <!-- Venta impaga: contra-entrega (el repartidor cobra al entregar) o link
+           de Mercado Pago. Reemplaza al bloque de pagos porque no hay ninguno. -->
       <div v-if="isPaymentPending" class="mb-3">
         <div class="border-t border-dashed border-gray-400 my-3"></div>
         <div class="border-2 border-gray-800 p-2 text-center">
           <div class="font-bold">PENDIENTE DE PAGO</div>
           <div class="font-bold text-base">
-            COBRAR AL ENTREGAR: S/ {{ amountToCollect.toFixed(2) }}
+            {{ delivery.pendingLabel || 'COBRAR AL ENTREGAR' }}: S/ {{ amountToCollect.toFixed(2) }}
           </div>
         </div>
       </div>

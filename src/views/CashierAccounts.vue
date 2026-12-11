@@ -471,6 +471,7 @@ const getPaymentMethodLabel = (method) => {
     'plin': 'Plin',
     'transferencia': 'Transferencia',
     'qr': 'QR',
+    'mercadopago': 'Mercado Pago',
     'nota_credito': 'Nota de Crédito',
     'redondeo_favor': 'Redondeo a Favor',
     'redondeo_contra': 'Redondeo en Contra'
@@ -487,6 +488,7 @@ const getPaymentMethodBadgeClass = (method) => {
     'plin': 'bg-pink-100 text-pink-800',
     'transferencia': 'bg-indigo-100 text-indigo-800',
     'qr': 'bg-yellow-100 text-yellow-800',
+    'mercadopago': 'bg-primary-100 text-primary-800',
     'nota_credito': 'bg-orange-100 text-orange-800',
     'redondeo_favor': 'bg-teal-100 text-teal-800',
     'redondeo_contra': 'bg-red-100 text-red-800'

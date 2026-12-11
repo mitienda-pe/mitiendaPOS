@@ -13,6 +13,7 @@ import { catalogApi } from '../services/catalogApi';
 import { ordersApi } from '../services/ordersApi';
 import { cotizacionesApi } from '../services/cotizacionesApi';
 import { paymentLinksApi } from '../services/paymentLinksApi';
+import { mercadoPagoPosApi } from '../services/mercadoPagoPosApi';
 import { netsuiteStockApi } from '../services/netsuiteStockApi';
 import { mockCustomersApi } from '../api/mockCustomers';
 import { useSavedSalesStore } from '../stores/savedSales';
@@ -58,6 +59,10 @@ const savingQuote = ref(false);
 const creatingPaymentLink = ref(false);
 const showPaymentLinkModal = ref(false);
 const paymentLink = ref(null);
+// El modal de WhatsApp sirve a dos flujos: el link del checkout (la venta se
+// crea al pagar) y el de Mercado Pago (la venta ya existe). Cambia el texto.
+const paymentLinkModalTitle = ref('Cobrar por WhatsApp');
+const paymentLinkModalSubtitle = ref('La venta se registra cuando el cliente pague.');
 
 // Stores
 const authStore = useAuthStore();
@@ -857,6 +862,51 @@ const registerCodSale = async () => {
   await handlePaymentCompleted();
 };
 
+// Link de Mercado Pago para cobrar después: la venta se registra impaga (el
+// comprobante sale cuando el cliente paga) y el link se manda por WhatsApp.
+// Vale en mostrador y en reparto.
+// Se dispara desde el botón "Link" del PaymentModal ("el cliente paga después").
+const registerMpLinkSale = async () => {
+  if (!cartItems.value.length || payments.value.length > 0) return;
+
+  const monto = formatCurrency(cartStore.totalWithRounding);
+  const confirmado = confirm(
+    `La venta se registrará SIN COBRAR y se generará un link de Mercado Pago por ${monto}.\n\n` +
+    `El pago se registra solo cuando el cliente pague. El comprobante se emite en ese momento.\n\n` +
+    `¿Continuar?`
+  );
+
+  if (!confirmado) return;
+
+  cartStore.setPaymentMode('mp_link');
+  await handlePaymentCompleted();
+};
+
+/**
+ * Genera el link de Mercado Pago de una venta impaga y lo muestra en el modal
+ * de WhatsApp. Si falla, la venta ya quedó registrada: el link se puede volver
+ * a generar desde el detalle de la venta.
+ */
+const openMpLinkForOrder = async (orderId, total, customer) => {
+  const result = await mercadoPagoPosApi.createOrderLink(orderId, {
+    cajero_id: cashierStore.cashier?.empleado_id || null,
+  });
+
+  if (!result.success) {
+    showToast('error', `${result.error}. La venta quedó registrada: genera el link desde el detalle de la venta.`);
+    return;
+  }
+
+  paymentLink.value = {
+    url: result.data.url,
+    totales: { total: result.data.monto ?? total },
+    cliente: { telefono: customer?.phone || customer?.telefono || '' },
+  };
+  paymentLinkModalTitle.value = 'Cobrar con Mercado Pago';
+  paymentLinkModalSubtitle.value = 'La venta quedó registrada. El pago se registra solo cuando el cliente pague.';
+  showPaymentLinkModal.value = true;
+};
+
 // Re-autenticación de cajero forzada por el guard del checkout (sesión expirada)
 const showCashierReauth = ref(false);
 
@@ -1051,6 +1101,8 @@ const cobrarConLink = async () => {
     });
 
     paymentLink.value = resp.data;
+    paymentLinkModalTitle.value = 'Cobrar por WhatsApp';
+    paymentLinkModalSubtitle.value = 'La venta se registra cuando el cliente pague.';
     showPaymentLinkModal.value = true;
   } catch (e) {
     showToast('error', e.message || 'No se pudo generar el link de pago');
@@ -1277,12 +1329,16 @@ const handlePaymentAdded = (paymentData) => {
   try {
     console.log('💳 [POS] Adding payment - shift active:', shiftStore.activeShift?.id);
     console.log('📦 [POS] paymentData received:', paymentData);
+    // Con un pago registrado la venta ya no es "cobrar después con link".
+    if (cartStore.isMpLink) cartStore.setPaymentMode('immediate');
+
     cartStore.addPayment({
       method: paymentData.method,
-      methodName: getPaymentMethodName(paymentData.method),
+      methodName: paymentData.methodName || getPaymentMethodName(paymentData.method),
       amount: paymentData.amount,
       reference: paymentData.reference,
-      roundingAmount: paymentData.roundingAmount // 🔧 FIX: Pass roundingAmount through
+      roundingAmount: paymentData.roundingAmount, // 🔧 FIX: Pass roundingAmount through
+      mpChargeRef: paymentData.mpChargeRef
     });
 
     // Auto-finalizar si el pago completa el total y el modal se cerró
@@ -1519,7 +1575,10 @@ const handlePaymentCompleted = async () => {
         method: payment.method,
         method_name: payment.methodName,
         amount: payment.amount,
-        reference: payment.reference || null
+        reference: payment.reference || null,
+        // Cobro de Mercado Pago hecho en caja: el backend exige que figure
+        // pagado y lo enlaza a la venta.
+        ...(payment.mpChargeRef ? { mp_charge_ref: payment.mpChargeRef } : {})
         // authorization_number NO se envía al API legacy - causa error
       })),
       subtotal: subtotal.value,
@@ -1603,7 +1662,10 @@ const handlePaymentCompleted = async () => {
             freeShipping: response.data?.delivery?.free_shipping ?? cartStore.isFreeShipping,
             paymentPending: response.data?.delivery?.payment_pending ?? cartStore.isCod
           }
-        : { mode: 'mostrador', paymentPending: false };
+        : { mode: 'mostrador', paymentPending: response.data?.payment_pending === true };
+      if (response.data?.payment_mode === 'mp_link') {
+        deliveryInfo.pendingLabel = 'PAGO CON LINK MERCADO PAGO';
+      }
 
       // Si el servidor cobró una tarifa distinta a la cotizada, el cajero debe
       // enterarse antes de entregar el ticket al cliente.
@@ -1681,6 +1743,12 @@ const handlePaymentCompleted = async () => {
 
       console.log('🔍 [POS] Extracted orderId:', orderId);
       console.log('🔍 [POS] Extracted orderNumber:', orderNumber);
+
+      // Venta registrada impaga para cobrar con link de Mercado Pago: se genera
+      // el link de ESTA venta y se abre el modal para mandarlo por WhatsApp.
+      if (response.data?.payment_mode === 'mp_link' && orderId) {
+        await openMpLinkForOrder(orderId, response.data?.totals?.total, selectedCustomer.value);
+      }
 
       // Si esta venta proviene de una cotización, sellar la conversión
       // (cotización → venta). No bloqueante: un fallo aquí no afecta la venta.
@@ -2365,6 +2433,7 @@ const getPaymentMethodName = (method) => {
     'efectivo': 'Efectivo',
     'tarjeta': 'Tarjeta de crédito/débito',
     'qr': 'Pago con QR',
+    'mercadopago': 'Mercado Pago',
     'credito': 'Crédito',
     'giftcard': 'Gift Card',
     'puntos': 'Puntos'
@@ -2952,6 +3021,7 @@ const getPaymentMethodName = (method) => {
               Contra-entrega (cobrar al entregar)
             </button>
 
+
             <div class="flex space-x-2">
 
               <button @click="cancelSale" :disabled="!cartItems.length"
@@ -3217,7 +3287,8 @@ const getPaymentMethodName = (method) => {
     :icbper-rate="icbperRate" :customer="selectedCustomer" :items="cartItems"
     :payments="payments" :document-type="documentType" :remaining-amount="remainingAmount" :show-ticket="showTicket"
     :completed-sale-data="completedSaleSnapshot"
-    @payment-added="handlePaymentAdded" @sale-finalized="resetSale" @update:show-ticket="showTicket = $event" />
+    @payment-added="handlePaymentAdded" @sale-finalized="resetSale" @update:show-ticket="showTicket = $event"
+    @register-mp-link="registerMpLinkSale" />
 
   <!-- Saved Sales Modal -->
   <CustomerCaptureModal
@@ -3233,6 +3304,8 @@ const getPaymentMethodName = (method) => {
     v-model="showPaymentLinkModal"
     :link="paymentLink"
     :telefono="paymentLink?.cliente?.telefono || ''"
+    :title="paymentLinkModalTitle"
+    :subtitle="paymentLinkModalSubtitle"
   />
 
   <!-- Supervisor Authorization Modal -->

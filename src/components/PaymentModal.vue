@@ -203,9 +203,17 @@
 
                     Puntos
                   </button>
-                  <button @click="selectPaymentMethod('link')" disabled :class="[
+                  <!-- Link de pago de Mercado Pago (método 'mercadopago'). Queda apagado
+                       si la tienda no tiene la pasarela configurada. -->
+                  <button @click="selectPaymentMethod('mercadopago')" :disabled="!isMethodVisible('mercadopago')"
+                    :title="isMethodVisible('mercadopago') ? 'Link de pago de Mercado Pago' : 'Configura Mercado Pago en las pasarelas de la tienda para cobrar con link'"
+                    :class="[
                     'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
-                    'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
+                    !isMethodVisible('mercadopago')
+                      ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
+                      : paymentMethod === 'mercadopago'
+                        ? 'bg-primary-600 text-white'
+                        : 'bg-primary-100 hover:bg-primary-200 text-primary-800'
                   ]">
 
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
@@ -506,6 +514,97 @@
                   </div>
                 </div>
 
+                <!-- Link de Mercado Pago: "paga ahora" = el cliente paga con su celular
+                     con la venta abierta; "paga después" = la venta se registra impaga
+                     y el link se manda por WhatsApp. -->
+                <div v-if="paymentMethod === 'mercadopago'" class="mb-3">
+                  <!-- El monto queda fijo una vez generado el link: es lo que cobra Mercado Pago. -->
+                  <RightToLeftMoneyInput v-if="!mpCobro" v-model="paymentAmount" label="Monto a cobrar"
+                    helpText="Monto del link de Mercado Pago" />
+                  <div v-else class="text-center">
+                    <div class="text-xs text-gray-500 uppercase tracking-wide">Monto del link</div>
+                    <div class="text-2xl font-bold text-gray-900">{{ formatCurrency(mpCobro.monto) }}</div>
+                  </div>
+
+                  <!-- Pagos de Mercado Pago que no terminaron en venta (la caja se
+                       cerró o se cayó la red después de que el cliente pagó). -->
+                  <div v-if="!mpCobro && mpSinVenta.length" class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+                    <p class="text-xs font-medium text-amber-800 mb-2">
+                      Pagos de Mercado Pago cobrados sin venta registrada
+                    </p>
+                    <div v-for="c in mpSinVenta" :key="c.referencia"
+                      class="flex items-center justify-between gap-2 py-1 text-sm">
+                      <span class="text-gray-700">
+                        {{ formatCurrency(c.monto_pagado ?? c.monto) }}
+                        <span class="text-xs text-gray-500">· {{ formatHora(c.pagado_en) }} · op. {{ c.mp_payment_id }}</span>
+                      </span>
+                      <button type="button" @click="usarCobroSinVenta(c)"
+                        :disabled="(c.monto_pagado ?? c.monto) > Number(props.remainingAmount) + 0.01"
+                        class="text-xs px-2 py-1 rounded bg-white border border-amber-400 text-amber-800 hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed">
+                        Usar este pago
+                      </button>
+                    </div>
+                  </div>
+
+                  <div v-if="!mpCobro" class="mt-3">
+                    <button type="button" @click="startMpFlow"
+                      :disabled="paymentAmount <= 0 || mpLoading"
+                      class="w-full py-3 px-3 rounded-lg bg-primary-100 hover:bg-primary-200 text-primary-800 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium">
+                      El cliente paga ahora (30 min)
+                    </button>
+                    <div v-if="mpLoading" class="text-center text-xs text-gray-500 mt-2">Generando link…</div>
+                    <p v-if="mpError" class="mt-2 text-xs text-red-600">{{ mpError }}</p>
+
+                    <!-- Cobrar después: la venta se registra impaga y el link se manda
+                         por WhatsApp. Solo por el total, sin pagos parciales previos. -->
+                    <button v-if="!props.payments.length" type="button" @click="cobrarDespuesConLink"
+                      :disabled="mpLoading"
+                      class="w-full mt-2 py-3 px-3 rounded-lg border-2 border-primary-600 bg-white hover:bg-primary-50 text-primary-700 disabled:opacity-50 text-sm font-medium">
+                      El cliente paga después (registrar venta y enviar link)
+                    </button>
+                  </div>
+
+                  <div v-if="mpCobro" class="mt-3 text-center">
+                    <div v-if="mpQrImage && mpCobro.estado === 'pendiente'" class="flex justify-center mb-3">
+                      <img :src="mpQrImage" alt="QR del link de Mercado Pago"
+                        class="border-2 border-primary-200 p-2 rounded-lg bg-white" style="width:200px;height:200px" />
+                    </div>
+
+                    <div v-if="mpCobro.estado === 'pendiente'" class="text-xs text-gray-500 mb-3">
+                      El cliente escanea el QR con la cámara de su celular
+                      <br>
+                      Vence: {{ formatHora(mpCobro.expira_en) }}
+                    </div>
+
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm mb-3" :class="mpStatusColor">
+                      <span class="w-2 h-2 rounded-full" :class="mpStatusDot"></span>
+                      {{ mpStatusLabel }}
+                    </div>
+
+                    <p v-if="mpCobro.estado === 'pendiente' && mpCobro.mp_status === 'rejected'" class="text-xs text-red-600 mb-2">
+                      Mercado Pago rechazó el último intento. El cliente puede reintentar con el mismo link.
+                    </p>
+
+                    <div v-if="mpCobro.estado === 'pendiente'" class="flex gap-2 justify-center flex-wrap mb-2">
+                      <button type="button" @click="copiarMpLink"
+                        class="text-xs px-3 py-1.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700">
+                        {{ mpCopiado ? 'Copiado' : 'Copiar link' }}
+                      </button>
+                      <a :href="mpWhatsapp" target="_blank" rel="noopener"
+                        class="text-xs px-3 py-1.5 rounded bg-green-600 hover:bg-green-700 text-white">
+                        Enviar por WhatsApp
+                      </a>
+                    </div>
+
+                    <div class="flex gap-2 justify-center flex-wrap">
+                      <button v-if="mpCobro.estado !== 'pagado'" type="button" @click="resetMp"
+                        class="text-xs px-3 py-1.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700">
+                        {{ mpCobro.estado === 'pendiente' ? 'Cancelar link' : 'Generar otro' }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 <div v-if="paymentMethod === 'giftcard'" class="mb-3">
                   <label class="block text-sm font-medium text-gray-700 mb-1">Monto a cargar</label>
                   <input type="number" v-model="paymentAmount"
@@ -776,6 +875,8 @@ import { useThermalPrinter } from '../composables/useThermalPrinter';
 import { getPaperFormat } from '@/config/printerConfig';
 import { kasnetQrApi } from '../services/kasnetQrApi';
 import { ligoQrApi } from '../services/ligoQrApi';
+import { mercadoPagoPosApi, mpWhatsappUrl } from '../services/mercadoPagoPosApi';
+import { useCashierStore } from '../stores/cashier';
 import { ordersApi } from '../services/ordersApi';
 import {
   suggestOptimalPayments,
@@ -789,6 +890,7 @@ const cartStore = useCartStore();
 const authStore = useAuthStore();
 const billingStore = useBillingStore();
 const paymentMethodsStore = usePaymentMethodsStore();
+const cashierStore = useCashierStore();
 const { canPrint: thermalReady, printReceipt: thermalPrint } = useThermalPrinter();
 
 // Visibilidad por defecto de los métodos cuando la config aún no cargó
@@ -797,7 +899,7 @@ const { canPrint: thermalReady, printReceipt: thermalPrint } = useThermalPrinter
 // 'qr' y 'kasnet-qr' arrancan ocultos: el backend decide si mostrarlos según la
 // config de la tienda (qr solo aparece si hay imagen de QR cargada; kasnet-qr
 // está oculto a nivel plataforma). efectivo/tarjeta siempre visibles (fail-open).
-const DEFAULT_VISIBLE_METHODS = { efectivo: true, tarjeta: true, qr: false, 'kasnet-qr': false, 'ligo-qr': false, banco: false };
+const DEFAULT_VISIBLE_METHODS = { efectivo: true, tarjeta: true, qr: false, 'kasnet-qr': false, 'ligo-qr': false, mercadopago: false, banco: false };
 
 // Config del QR de billetera (Yape/Plin) que la tienda usa en el storefront,
 // inyectada por el backend en el método 'qr'. { wallet, name, phone, qr_image_url }
@@ -870,7 +972,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['update:modelValue', 'payment-added', 'sale-finalized', 'update:show-ticket']);
+const emit = defineEmits(['update:modelValue', 'payment-added', 'sale-finalized', 'update:show-ticket', 'register-mp-link']);
 
 // Estado del formulario
 const paymentMethod = ref('');
@@ -1112,9 +1214,145 @@ function resetLigo() {
   ligoQrImage.value = '';
 }
 
+// Estado del link de Mercado Pago (cobro en caja)
+const mpCobro = ref(null);        // { referencia, estado, monto, url, expira_en, mp_payment_id, ... }
+const mpQrImage = ref('');
+const mpLoading = ref(false);
+const mpError = ref('');
+const mpCopiado = ref(false);
+const mpSinVenta = ref([]);       // cobros pagados que no terminaron en venta
+let mpPollingId = null;
+
+const mpStatusLabel = computed(() => ({
+  pendiente: 'Esperando el pago…',
+  pagado: 'Pago confirmado',
+  expirado: 'Link vencido',
+  cancelado: 'Link cancelado',
+})[mpCobro.value?.estado || 'pendiente']);
+
+const mpStatusColor = computed(() => ({
+  pendiente: 'bg-amber-50 text-amber-800',
+  pagado: 'bg-green-50 text-green-800',
+  expirado: 'bg-red-50 text-red-800',
+  cancelado: 'bg-gray-100 text-gray-700',
+})[mpCobro.value?.estado || 'pendiente']);
+
+const mpStatusDot = computed(() => ({
+  pendiente: 'bg-amber-500 animate-pulse',
+  pagado: 'bg-green-500',
+  expirado: 'bg-red-500',
+  cancelado: 'bg-gray-400',
+})[mpCobro.value?.estado || 'pendiente']);
+
+const mpWhatsapp = computed(() => {
+  if (!mpCobro.value?.url) return '#';
+  const tel = props.customer?.phone || props.customer?.telefono || '';
+  return mpWhatsappUrl(mpCobro.value.url, formatCurrency(mpCobro.value.monto), tel);
+});
+
+const formatHora = (fecha) => {
+  if (!fecha) return '';
+  const d = new Date(String(fecha).replace(' ', 'T'));
+  return isNaN(d) ? fecha : d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+};
+
+async function loadMpSinVenta() {
+  const result = await mercadoPagoPosApi.unclaimed();
+  mpSinVenta.value = result.success && Array.isArray(result.data) ? result.data : [];
+}
+
+async function startMpFlow() {
+  if (paymentAmount.value <= 0) return;
+  mpLoading.value = true;
+  mpError.value = '';
+  try {
+    const result = await mercadoPagoPosApi.initiate({
+      monto: Number(paymentAmount.value),
+      cajero_id: cashierStore.cashier?.empleado_id || null,
+    });
+    if (!result.success) {
+      mpError.value = result.error || 'No se pudo generar el link de Mercado Pago';
+      return;
+    }
+    mpCobro.value = result.data;
+    try {
+      mpQrImage.value = await QRCode.toDataURL(result.data.url, { width: 400, margin: 1 });
+    } catch (e) {
+      console.error('[MercadoPago] error renderizando QR:', e);
+    }
+    startMpPolling();
+  } finally {
+    mpLoading.value = false;
+  }
+}
+
+function startMpPolling() {
+  stopMpPolling();
+  mpPollingId = setInterval(async () => {
+    const ref = mpCobro.value?.referencia;
+    if (!ref) return;
+    const result = await mercadoPagoPosApi.status(ref);
+    if (!result.success || !result.data) return;
+    mpCobro.value = { ...mpCobro.value, ...result.data };
+    if (result.data.estado !== 'pendiente') {
+      stopMpPolling();
+      // Confirmado: se agrega el pago solo, para que el cajero no tenga que
+      // acordarse de hacerlo con el cliente esperando.
+      if (result.data.estado === 'pagado' && paymentMethod.value === 'mercadopago') {
+        addPayment();
+      }
+    }
+  }, 3000);
+}
+
+function stopMpPolling() {
+  if (mpPollingId) {
+    clearInterval(mpPollingId);
+    mpPollingId = null;
+  }
+}
+
+// La venta la registra el POS (impaga) y después genera el link de esa venta.
+function cobrarDespuesConLink() {
+  closeModal();
+  emit('register-mp-link');
+}
+
+function usarCobroSinVenta(cobro) {
+  stopMpPolling();
+  mpCobro.value = cobro;
+  paymentAmount.value = Number(cobro.monto_pagado ?? cobro.monto);
+  addPayment();
+}
+
+async function copiarMpLink() {
+  if (!mpCobro.value?.url) return;
+  try {
+    await navigator.clipboard.writeText(mpCobro.value.url);
+    mpCopiado.value = true;
+    setTimeout(() => { mpCopiado.value = false; }, 2000);
+  } catch {
+    mpCopiado.value = false;
+  }
+}
+
+function resetMp() {
+  stopMpPolling();
+  const ref = mpCobro.value?.referencia;
+  // Solo se cancela un link pendiente. El backend consulta antes de cancelar: si
+  // el cliente ya pagó, el cobro queda pagado y se ofrece en "sin venta".
+  if (ref && mpCobro.value?.estado === 'pendiente') {
+    mercadoPagoPosApi.cancel(ref); // fire-and-forget
+  }
+  mpCobro.value = null;
+  mpQrImage.value = '';
+  mpError.value = '';
+}
+
 onBeforeUnmount(() => {
   resetKasnet();
   resetLigo();
+  resetMp();
 });
 
 // Computed properties que usan el snapshot cuando está disponible (para el ticket)
@@ -1295,6 +1533,11 @@ const isPaymentValid = computed(() => {
     return ligoPago.value?.estado === 'confirmado';
   }
 
+  // Mercado Pago: solo con el cobro confirmado por Mercado Pago
+  if (paymentMethod.value === 'mercadopago') {
+    return mpCobro.value?.estado === 'pagado';
+  }
+
   return true;
 });
 
@@ -1322,6 +1565,7 @@ const selectPaymentMethod = (method) => {
   changeBreakdownDisplay.value = null;
   resetKasnet();
   resetLigo();
+  resetMp();
 
   // Si es efectivo, generar sugerencias de pago usando el saldo con redondeo
   if (method === 'efectivo') {
@@ -1345,6 +1589,12 @@ const selectPaymentMethod = (method) => {
   // QR billetera (manual): pre-llenar con el saldo pendiente
   if (method === 'qr') {
     paymentAmount.value = Number(props.remainingAmount) || 0;
+  }
+
+  // Mercado Pago: saldo pendiente + pagos cobrados que quedaron sin venta
+  if (method === 'mercadopago') {
+    paymentAmount.value = Number(props.remainingAmount) || 0;
+    loadMpSinVenta();
   }
 };
 
@@ -1413,10 +1663,10 @@ const getPaymentMethodName = (method) => {
     'qr': 'Pago con QR',
     'kasnet-qr': 'Kasnet QR',
     'ligo-qr': 'Ligo QR',
+    'mercadopago': 'Mercado Pago',
     'credito': 'Crédito',
     'giftcard': 'Gift Card',
     'puntos': 'Puntos',
-    'link': 'Link de pago',
     'nota_credito': 'Nota de Crédito'
   };
 
@@ -1609,6 +1859,16 @@ const addPayment = () => {
       }
       reference = `Ligo QR: ${ligoPago.value?.codigo_pago || ''}`.trim();
       break;
+    case 'mercadopago':
+      if (mpCobro.value?.estado !== 'pagado') {
+        console.warn('⚠️ [PaymentModal] Mercado Pago aún no confirma el pago');
+        return;
+      }
+      // Exactamente lo que cobró Mercado Pago: el backend lo compara con el
+      // cobro y rechaza la venta si no coincide.
+      amount = Number(mpCobro.value.monto_pagado ?? mpCobro.value.monto);
+      reference = `MP op. ${mpCobro.value.mp_payment_id || ''}`.trim();
+      break;
     case 'giftcard':
       amount = Math.min(paymentAmount.value, props.remainingAmount);
       if (cartStore.appliedRounding !== 0 && props.payments.length > 0) {
@@ -1658,6 +1918,11 @@ const addPayment = () => {
   if (paymentMethod.value === 'qr' && qrOperationNumber.value) {
     paymentData.authorization_number = qrOperationNumber.value.trim();
     console.log('🔳 [PaymentModal] authorization_number (operación QR) agregado:', qrOperationNumber.value);
+  }
+
+  // Cobro de Mercado Pago: el backend valida que figure pagado y lo enlaza a la venta
+  if (paymentMethod.value === 'mercadopago' && mpCobro.value?.referencia) {
+    paymentData.mpChargeRef = mpCobro.value.referencia;
   }
 
   // Agregar serie y número si es nota de crédito
@@ -1717,6 +1982,8 @@ const resetForm = () => {
   changeBreakdownDisplay.value = null;
   resetKasnet();
   resetLigo();
+  resetMp();
+  mpSinVenta.value = [];
 };
 
 // Propiedades computadas para el ticket

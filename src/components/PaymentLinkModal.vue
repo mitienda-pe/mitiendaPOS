@@ -2,9 +2,11 @@
 /**
  * Compartir un link de pago recién creado desde el POS.
  *
- * El vendedor toma el pedido en el mostrador o por teléfono y le manda el cobro
- * al cliente por WhatsApp. La venta se crea cuando el cliente paga, no ahora:
- * por eso este modal no toca la caja del turno ni imprime ticket.
+ * Sirve a dos flujos:
+ *  - Link del checkout: la venta se crea cuando el cliente paga.
+ *  - Link de Mercado Pago: la venta ya quedó registrada impaga y el pago se
+ *    registra solo cuando el cliente paga.
+ * En ninguno de los dos este modal toca la caja del turno.
  */
 import { computed, ref } from 'vue';
 import { formatCurrency } from '../utils/formatters.js';
@@ -13,6 +15,8 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   link: { type: Object, default: null },
   telefono: { type: String, default: '' },
+  title: { type: String, default: 'Cobrar por WhatsApp' },
+  subtitle: { type: String, default: 'La venta se registra cuando el cliente pague.' },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -60,9 +64,9 @@ function cerrar() {
     <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
       <div class="mb-4 flex items-start justify-between">
         <div>
-          <h2 class="text-lg font-semibold text-gray-900">Cobrar por WhatsApp</h2>
+          <h2 class="text-lg font-semibold text-gray-900">{{ title }}</h2>
           <p class="mt-1 text-sm text-gray-500">
-            La venta se registra cuando el cliente pague.
+            {{ subtitle }}
           </p>
         </div>
         <button class="p-1 text-gray-400 hover:text-gray-600" aria-label="Cerrar" @click="cerrar">
