@@ -3,6 +3,16 @@
 Generado con `scripts/changelog.sh` desde los conventional commits.
 No editar a mano: los cambios se pierden en la siguiente regeneracion.
 
+## [v1.41.0] - 2026-12-11
+
+### Novedades
+
+- **pos:** botón Link cobra con link de Mercado Pago, ahora o después ([`a182cd7`](https://github.com/mitienda-pe/mitiendaPOS/commit/a182cd796396c44cd7cde4403f251dc42f9544c0))
+
+### Correcciones
+
+- **pos:** error de conexión con el inventario muestra el modal, no el JSON crudo ([`95d47f6`](https://github.com/mitienda-pe/mitiendaPOS/commit/95d47f6fa8937372c2cd3072f164c473badf6cb0))
+
 ## [v1.40.0] - 2026-11-30
 
 ### Novedades
