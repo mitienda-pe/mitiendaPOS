@@ -187,7 +187,9 @@
 
       <!-- Costo de compra (para calcular ganancia; no se muestra al cliente) -->
       <div>
-        <label class="block text-sm font-medium text-gray-500 mb-1 ml-1">Costo de compra (S/)</label>
+        <label class="block text-sm font-medium text-gray-500 mb-1 ml-1">
+          Costo de compra (S/){{ form.tax_affectation === 1 ? ', con IGV' : '' }}
+        </label>
         <input
           v-model="form.cost"
           type="number"
@@ -377,7 +379,15 @@ const form = reactive({
   published_pos: true
 });
 
-// Margen estimado = (precio de venta - costo de compra) / precio de venta
+// El costo se GUARDA sin IGV (2026-12-14, igual que las compras del
+// backoffice), pero acá se tipea lo que el bodeguero paga: con IGV si el
+// producto es gravado. Se convierte al guardar y al cargar para editar.
+const IGV_RATE = 0.18;
+const costToStored = (typed) => (form.tax_affectation === 1 ? typed / (1 + IGV_RATE) : typed);
+const costToTyped = (stored) => (form.tax_affectation === 1 ? stored * (1 + IGV_RATE) : stored);
+
+// Margen estimado = (precio de venta - costo de compra) / precio de venta.
+// Precio y costo van los dos con IGV (o los dos sin él): el % es el mismo.
 const estimatedMargin = computed(() => {
   const price = parseFloat(form.price);
   const cost = parseFloat(form.cost);
@@ -559,7 +569,7 @@ const handleSubmit = async () => {
       sku: form.sku.trim(),
       barcode: form.barcode.trim(),
       price: parseFloat(form.price),
-      cost: form.cost !== '' && form.cost !== null ? parseFloat(form.cost) : null,
+      cost: form.cost !== '' && form.cost !== null ? Math.round(costToStored(parseFloat(form.cost)) * 10000) / 10000 : null,
       stock: form.stock,
       unlimited_stock: form.unlimited_stock,
       tax_affectation: form.tax_affectation,
@@ -618,12 +628,13 @@ const loadProductForEdit = async () => {
     form.sku = product.sku || '';
     form.barcode = product.barcode || '';
     form.price = product.price != null ? Number(product.price).toFixed(2) : '';
-    form.cost = product.cost != null ? String(product.cost) : '';
     form.stock = product.unlimited_stock ? '' : String(product.stock ?? '');
     form.unlimited_stock = !!product.unlimited_stock;
     form.category_id = product.category_id || '';
     form.brand_id = product.brand?.id || '';
     form.tax_affectation = product.tax_affectation || 1;
+    // Después de la afectación: el costo guardado (sin IGV) se muestra como se tipea.
+    form.cost = product.cost != null ? costToTyped(Number(product.cost)).toFixed(2) : '';
     form.icbper = product.icbper === true;
     form.published_pos = product.published_pos !== false;
     // Vista previa de la imagen actual (remota). Solo se reemplaza si el usuario

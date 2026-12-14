@@ -310,7 +310,7 @@
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div>
-            <p class="text-xs text-gray-500 mb-1">Ingreso</p>
+            <p class="text-xs text-gray-500 mb-1">Ingreso sin IGV</p>
             <p class="text-base font-semibold text-gray-900">S/ {{ profitAnalysis.revenue.toFixed(2) }}</p>
           </div>
           <div>
@@ -331,7 +331,7 @@
           </div>
         </div>
         <p class="text-xs text-gray-400 mt-3">
-          Calculado con el costo de compra registrado en cada producto. Los productos sin costo cuentan como costo 0.
+          Ingreso y costo sin IGV. Calculado con el costo de compra registrado en cada producto. Los productos sin costo cuentan como costo 0.
         </p>
       </div>
 
@@ -852,6 +852,8 @@ const getProducts = () => {
       discount_percent: item.discount_percent || null,
       total: parseFloat(item.total || 0),
       unit_cost: item.unit_cost != null ? parseFloat(item.unit_cost) : 0,
+      // Sin impuesto: el costo se guarda sin IGV y la ganancia se mide igual.
+      total_net: item.total_net != null ? parseFloat(item.total_net) : null,
       cost_total: item.cost_total != null ? parseFloat(item.cost_total) : 0,
       profit: item.profit != null ? parseFloat(item.profit) : null,
       tax_affectation: parseInt(item.tax_affectation) || 1
@@ -869,6 +871,8 @@ const getProducts = () => {
       discount_percent: item.discount_percent || null,
       total: parseFloat(item.total || ((item.quantity || item.cantidad) * (item.price || item.precio)) || 0),
       unit_cost: item.unit_cost != null ? parseFloat(item.unit_cost) : 0,
+      // Sin impuesto: el costo se guarda sin IGV y la ganancia se mide igual.
+      total_net: item.total_net != null ? parseFloat(item.total_net) : null,
       cost_total: item.cost_total != null ? parseFloat(item.cost_total) : 0,
       profit: item.profit != null ? parseFloat(item.profit) : null,
       tax_affectation: parseInt(item.tax_affectation) || 1
@@ -993,7 +997,9 @@ const profitAnalysis = computed(() => {
   const hasCost = products.some(p => p.unit_cost > 0);
   if (!hasCost) return null;
 
-  const revenue = products.reduce((sum, p) => sum + (p.total || 0), 0);
+  // Ingreso SIN IGV (el API lo manda por línea); si una línea vieja no lo
+  // trae, cae al total para no inventar el impuesto.
+  const revenue = products.reduce((sum, p) => sum + (p.total_net ?? p.total ?? 0), 0);
   const totalCost = products.reduce((sum, p) => sum + (p.cost_total || 0), 0);
   const profit = revenue - totalCost;
   const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
