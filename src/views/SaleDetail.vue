@@ -310,7 +310,7 @@
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div>
-            <p class="text-xs text-gray-500 mb-1">Ingreso sin IGV</p>
+            <p class="text-xs text-gray-500 mb-1">{{ profitAnalysis.net ? 'Ingreso sin IGV' : 'Ingreso' }}</p>
             <p class="text-base font-semibold text-gray-900">S/ {{ profitAnalysis.revenue.toFixed(2) }}</p>
           </div>
           <div>
@@ -331,7 +331,7 @@
           </div>
         </div>
         <p class="text-xs text-gray-400 mt-3">
-          Ingreso y costo sin IGV. Calculado con el costo de compra registrado en cada producto. Los productos sin costo cuentan como costo 0.
+          {{ profitAnalysis.net ? 'Ingreso y costo sin IGV. ' : '' }}Calculado con el costo de compra registrado en cada producto. Los productos sin costo cuentan como costo 0.
         </p>
       </div>
 
@@ -1003,7 +1003,10 @@ const profitAnalysis = computed(() => {
   const totalCost = products.reduce((sum, p) => sum + (p.cost_total || 0), 0);
   const profit = revenue - totalCost;
   const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
-  return { revenue, totalCost, profit, margin };
+  // Una tienda que no cobra IGV (Nuevo RUS / sin RUC) recibe total_net = total:
+  // ahí no se rotula "sin IGV".
+  const net = products.some(p => p.total_net != null && Math.abs(p.total_net - (p.total ?? 0)) > 0.005);
+  return { revenue, totalCost, profit, margin, net };
 });
 
 // ===== Emisión manual de comprobante =====

@@ -188,7 +188,7 @@
       <!-- Costo de compra (para calcular ganancia; no se muestra al cliente) -->
       <div>
         <label class="block text-sm font-medium text-gray-500 mb-1 ml-1">
-          Costo de compra (S/){{ form.tax_affectation === 1 ? ', con IGV' : '' }}
+          Costo de compra (S/){{ form.tax_affectation === 1 && chargesTax ? ', con IGV' : '' }}
         </label>
         <input
           v-model="form.cost"
@@ -344,6 +344,7 @@ import { useAuthStore } from '../stores/auth';
 import { useCashierStore } from '../stores/cashier';
 import { inventoryApi } from '../services/inventoryApi';
 import { catalogApi } from '../services/catalogApi';
+import { storeApi } from '../services/storeApi';
 import BarcodeScanner from '../components/BarcodeScanner.vue';
 
 const router = useRouter();
@@ -382,9 +383,13 @@ const form = reactive({
 // El costo se GUARDA sin IGV (2026-12-14, igual que las compras del
 // backoffice), pero acá se tipea lo que el bodeguero paga: con IGV si el
 // producto es gravado. Se convierte al guardar y al cargar para editar.
+// Si la tienda no cobra IGV (Nuevo RUS / sin RUC) no recupera el de sus
+// compras: el costo se guarda tal como lo pagó, sin convertir.
 const IGV_RATE = 0.18;
-const costToStored = (typed) => (form.tax_affectation === 1 ? typed / (1 + IGV_RATE) : typed);
-const costToTyped = (stored) => (form.tax_affectation === 1 ? stored * (1 + IGV_RATE) : stored);
+const chargesTax = ref(true);
+const convertsCost = () => form.tax_affectation === 1 && chargesTax.value;
+const costToStored = (typed) => (convertsCost() ? typed / (1 + IGV_RATE) : typed);
+const costToTyped = (stored) => (convertsCost() ? stored * (1 + IGV_RATE) : stored);
 
 // Margen estimado = (precio de venta - costo de compra) / precio de venta.
 // Precio y costo van los dos con IGV (o los dos sin él): el % es el mismo.
@@ -654,10 +659,13 @@ onMounted(async () => {
     return;
   }
   try {
-    const [catRes, brandList] = await Promise.all([
+    const [catRes, brandList, config] = await Promise.all([
       inventoryApi.getCategories(),
-      catalogApi.getBrands()
+      catalogApi.getBrands(),
+      // Antes de cargar el producto a editar: decide si el costo se convierte.
+      storeApi.getConfig().catch(() => null)
     ]);
+    chargesTax.value = config?.tax_regime?.cobra_igv ?? true;
     if (catRes.success) categories.value = catRes.data;
     if (Array.isArray(brandList)) {
       brands.value = brandList
