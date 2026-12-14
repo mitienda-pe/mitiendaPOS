@@ -138,6 +138,10 @@
                 <span v-else-if="m.transferencia_id" class="block text-xs text-gray-500">
                   Transferencia #{{ m.transferencia_id }}
                 </span>
+                <span v-else-if="m.compra_id" class="block text-xs text-gray-500">Compra #{{ m.compra_id }}</span>
+                <span v-if="m.costo_unitario != null" class="block text-xs text-gray-500">
+                  Costo unit.: {{ formatCurrency(m.costo_unitario) }}
+                </span>
               </td>
             </tr>
           </tbody>
@@ -194,7 +198,18 @@
 
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Productos</label>
-            <InventoryLineItems v-model="nuevasLineas" :almacen-id="nuevoAlmacen" />
+            <InventoryLineItems
+              v-model="nuevasLineas"
+              :almacen-id="nuevoAlmacen"
+              :with-cost="nuevoTipo === 'entrada'"
+              :cost-label="chargesTax ? 'Costo sin IGV' : 'Costo'"
+              :check-available="nuevoTipo !== 'entrada'"
+            />
+            <p v-if="nuevoTipo === 'entrada'" class="text-xs text-gray-500 mt-2">
+              El costo es opcional{{ chargesTax ? ' y va sin IGV' : '' }}: si lo indicas se recalcula el
+              costo promedio del producto. Para una compra con proveedor y comprobante usa
+              <router-link to="/stock/purchases" class="text-primary-600 hover:underline">Compras</router-link>.
+            </p>
           </div>
         </div>
 
@@ -226,6 +241,7 @@
  */
 import { ref, computed, onMounted } from 'vue';
 import InventoryLineItems from '../../components/inventory/InventoryLineItems.vue';
+import { formatCurrency } from '../../utils/formatters';
 import { useShiftStore } from '../../stores/shift';
 import {
   stockMovementsApi,
@@ -239,6 +255,7 @@ const shiftStore = useShiftStore();
 const activationLoading = ref(true);
 const activating = ref(false);
 const isActive = ref(false);
+const chargesTax = ref(true);
 
 const warehouses = ref([]);
 const movements = ref([]);
@@ -295,6 +312,7 @@ async function loadActivation() {
   try {
     const res = await stockMovementsApi.getActivation();
     isActive.value = res.enabled;
+    chargesTax.value = res.chargesTax;
   } catch {
     isActive.value = false;
   } finally {
@@ -373,6 +391,7 @@ async function guardarMovimiento() {
         producto_id: l.producto_id,
         productoatributo_id: l.productoatributo_id || undefined,
         cantidad: l.cantidad,
+        ...(nuevoTipo.value === 'entrada' && l.costo != null ? { costo_unitario: l.costo } : {}),
       })),
     });
     const errores = data?.errores?.length ?? 0;

@@ -29,7 +29,8 @@
 <script setup>
 import { computed, h } from 'vue';
 import { useAuthStore } from '../stores/auth';
-import { MENU_ITEMS } from '../config/menuItems';
+import { MENU_ITEMS, isMenuItemVisible } from '../config/menuItems';
+import { storeHasNetsuite } from '../config/netsuiteStores';
 import { useAppVersion } from '../composables/useVersionCheck';
 
 const authStore = useAuthStore();
@@ -117,6 +118,11 @@ const IconReturns = svgIcon([
   'M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16',
   'M16 16h5v5'
 ]);
+const IconStock = svgIcon([
+  'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z',
+  { tag: 'polyline', attrs: { points: '3.27 6.96 12 12.01 20.73 6.96' } },
+  { tag: 'line', attrs: { x1: '12', y1: '22.08', x2: '12', y2: '12' } }
+]);
 const IconSettings = svgIcon([
   { tag: 'circle', attrs: { cx: '12', cy: '12', r: '3' } },
   'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z'
@@ -135,6 +141,7 @@ const ICONS_BY_PATH = {
   '/cotizaciones': IconCotizaciones,
   '/documents':  IconDocuments,
   '/inventory':  IconInventory,
+  '/stock':      IconStock,
   '/customers':  IconCustomers,
   '/promotions': IconPromotions,
   '/vouchers':   IconVouchers,
@@ -146,8 +153,7 @@ const ICONS_BY_PATH = {
 const menuItems = MENU_ITEMS.map(item => ({ ...item, icon: ICONS_BY_PATH[item.to] }));
 
 const visibleItems = computed(() => {
-  const role = authStore.userRole;
-  if (!role) return menuItems;
-  return menuItems.filter(item => item.roles.includes(role));
+  const ctx = { role: authStore.userRole, hasNetsuite: storeHasNetsuite(authStore.selectedStore) };
+  return menuItems.filter(item => isMenuItemVisible(item, ctx));
 });
 </script>

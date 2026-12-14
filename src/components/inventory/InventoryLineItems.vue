@@ -53,9 +53,28 @@
           <p class="text-xs" :class="excede(line) ? 'text-red-600' : 'text-gray-500'">
             {{ line.sku || 'sin SKU' }}
             <span v-if="line.disponible !== null && line.disponible !== undefined">
-              · disponible: {{ line.disponible }}
+              · {{ checkAvailable ? 'disponible' : 'stock' }}: {{ line.disponible }}
+            </span>
+            <span v-if="withCost && line.costo_actual != null">
+              · costo actual: {{ formatCurrency(line.costo_actual) }}
             </span>
           </p>
+          <div v-if="withCost" class="mt-2 flex items-center gap-2">
+            <label :for="`costo-${line.producto_id}-${line.productoatributo_id}`" class="text-xs text-gray-600 whitespace-nowrap">
+              {{ costLabel }}
+            </label>
+            <input
+              :id="`costo-${line.producto_id}-${line.productoatributo_id}`"
+              :value="line.costo ?? ''"
+              type="number"
+              min="0"
+              step="0.01"
+              inputmode="decimal"
+              :placeholder="costRequired ? '0.00' : 'opcional'"
+              class="w-28 border border-gray-300 rounded-md px-2 py-1.5 text-sm"
+              @input="updateCost(line, $event.target.value)"
+            />
+          </div>
         </div>
 
         <div class="flex items-center gap-1">
@@ -96,7 +115,7 @@
       </div>
     </div>
 
-    <p v-if="modelValue.some(excede)" class="text-sm text-red-600 mt-2">
+    <p v-if="checkAvailable && modelValue.some(excede)" class="text-sm text-red-600 mt-2">
       Hay líneas que superan el stock disponible.
     </p>
 
@@ -161,12 +180,21 @@
 import { ref } from 'vue';
 import { productsApi } from '../../services/productsApi';
 import { stockMovementsApi } from '../../services/stockMovementsApi';
+import { purchasesApi } from '../../services/purchasesApi';
+import { formatCurrency } from '../../utils/formatters';
 
 const props = defineProps({
   modelValue: { type: Array, required: true },
   /** Almacén sobre el que se consultan los saldos. */
   almacenId: { type: Number, default: null },
   placeholder: { type: String, default: 'Buscar producto por nombre o SKU...' },
+  /** Cada línea lleva costo unitario (ingresos y compras). */
+  withCost: { type: Boolean, default: false },
+  costLabel: { type: String, default: 'Costo unitario' },
+  /** En compras el costo es obligatorio (0 si fue un obsequio). */
+  costRequired: { type: Boolean, default: false },
+  /** Avisar si la cantidad supera el saldo (salidas, mermas, transferencias). */
+  checkAvailable: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -238,7 +266,9 @@ async function onSelect(producto) {
 
   let data = null;
   try {
-    data = await stockMovementsApi.stock(producto.producto_id, props.almacenId);
+    data = props.withCost
+      ? await purchasesApi.units(producto.producto_id, props.almacenId)
+      : await stockMovementsApi.stock(producto.producto_id, props.almacenId);
   } catch {
     data = null;
   } finally {
@@ -266,6 +296,8 @@ async function onSelect(producto) {
       sku: producto.sku,
       cantidad: 1,
       disponible: stock && !stock.stock_ilimitado ? stock.stock : null,
+      costo: null,
+      costo_actual: stock?.costo ?? null,
     },
   ]);
 }
@@ -284,6 +316,8 @@ function agregarVariante(v) {
       sku: producto.sku,
       cantidad: 1,
       disponible: v.stock_ilimitado ? null : v.stock,
+      costo: null,
+      costo_actual: v.costo ?? null,
     },
   ]);
 }
@@ -309,7 +343,20 @@ function updateQty(line, cantidad) {
   );
 }
 
+function updateCost(line, raw) {
+  const value = raw === '' ? null : Math.max(0, Number(raw));
+  emit(
+    'update:modelValue',
+    props.modelValue.map((l) =>
+      key(l.producto_id, l.productoatributo_id) === key(line.producto_id, line.productoatributo_id)
+        ? { ...l, costo: Number.isFinite(value) ? value : null }
+        : l
+    )
+  );
+}
+
 function excede(line) {
+  if (!props.checkAvailable) return false;
   return line.disponible !== null && line.disponible !== undefined && line.cantidad > line.disponible;
 }
 </script>

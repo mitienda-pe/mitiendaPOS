@@ -181,6 +181,45 @@ const routes = [
     meta: { requiresAuth: true, roles: ['cajero', 'supervisor', 'administrador'] }
   },
   {
+    // Stock y compras: compras a proveedores con costo, kardex y transferencias.
+    // Solo administración; el menú lo oculta en tiendas con NetSuite y el API
+    // responde 403 ahí.
+    path: '/stock',
+    component: () => import('../views/stock/StockHubView.vue'),
+    meta: { requiresAuth: true, roles: ['supervisor', 'administrador'] },
+    children: [
+      { path: '', redirect: '/stock/purchases' },
+      {
+        path: 'purchases',
+        name: 'StockPurchases',
+        component: () => import('../views/stock/PurchasesView.vue')
+      },
+      {
+        path: 'suppliers',
+        name: 'StockSuppliers',
+        component: () => import('../views/stock/SuppliersView.vue')
+      },
+      {
+        path: 'movements',
+        name: 'InventoryMovements',
+        component: () => import('../views/settings/InventoryMovementsView.vue'),
+        meta: { requiresModule: 'branchStock' }
+      },
+      {
+        path: 'transfers',
+        name: 'InventoryTransfers',
+        component: () => import('../views/settings/InventoryTransfersView.vue'),
+        meta: { requiresModule: 'branchStock' }
+      },
+      {
+        path: 'branch-stock',
+        name: 'BranchStock',
+        component: () => import('../views/settings/BranchStockView.vue'),
+        meta: { requiresModule: 'branchStock' }
+      }
+    ]
+  },
+  {
     path: '/settings',
     component: Settings,
     meta: { requiresAuth: true, roles: ['supervisor', 'administrador'] },
@@ -266,24 +305,10 @@ const routes = [
         component: () => import('../views/settings/PaymentMethodsView.vue'),
         meta: { requiresModule: 'paymentMethods' }
       },
-      {
-        path: 'branch-stock',
-        name: 'BranchStock',
-        component: () => import('../views/settings/BranchStockView.vue'),
-        meta: { requiresModule: 'branchStock' }
-      },
-      {
-        path: 'inventory-movements',
-        name: 'InventoryMovements',
-        component: () => import('../views/settings/InventoryMovementsView.vue'),
-        meta: { requiresModule: 'branchStock' }
-      },
-      {
-        path: 'inventory-transfers',
-        name: 'InventoryTransfers',
-        component: () => import('../views/settings/InventoryTransfersView.vue'),
-        meta: { requiresModule: 'branchStock' }
-      },
+      // Se mudaron a /stock: enlaces viejos y marcadores siguen funcionando.
+      { path: 'branch-stock', redirect: '/stock/branch-stock' },
+      { path: 'inventory-movements', redirect: '/stock/movements' },
+      { path: 'inventory-transfers', redirect: '/stock/transfers' },
       {
         path: 'netsuite/preferences',
         name: 'Preferences',

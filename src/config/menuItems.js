@@ -12,6 +12,9 @@ const ALL_MENU_ITEMS = [
   { to: '/sales',      label: 'Ventas',                            description: 'Historial de ventas y comprobantes',              roles: ROLES_ALL,        borderClass: 'border-pink-500',    iconClass: 'text-pink-500'    },
   { to: '/cotizaciones', label: 'Cotizaciones',                    description: 'Proformas sin descontar stock: comparte y convierte en venta', roles: ROLES_ALL, borderClass: 'border-teal-500',    iconClass: 'text-teal-500'    },
   { to: '/inventory',  label: 'Inventario',                        description: 'Gestiona productos, stock y categorías',          roles: ROLES_ALL,        borderClass: 'border-lime-500',    iconClass: 'text-lime-500'    },
+  // Compras, kardex y transferencias. Solo administración, y nunca en tiendas
+  // con NetSuite: ahí el inventario lo lleva el ERP (el API responde 403).
+  { to: '/stock',      label: 'Stock y compras',                   description: 'Compras a proveedores, movimientos y transferencias', roles: ROLES_ADMIN_ONLY, borderClass: 'border-emerald-500', iconClass: 'text-emerald-500', hideForNetsuite: true },
   // Oculto: módulo de poco valor para la operación diaria del POS.
   { to: '/customers',  label: 'Clientes',                          description: 'Administra tu cartera de clientes',               roles: ROLES_ALL,        borderClass: 'border-purple-500',  iconClass: 'text-purple-500', hidden: true },
   { to: '/promotions', label: 'Descuentos y Promociones',          description: 'Gestiona ofertas y promociones',                  roles: ROLES_ALL,        borderClass: 'border-rose-500',    iconClass: 'text-rose-500'    },
@@ -23,3 +26,13 @@ const ALL_MENU_ITEMS = [
 ];
 
 export const MENU_ITEMS = ALL_MENU_ITEMS.filter(item => !item.hidden);
+
+/**
+ * ¿Se muestra este módulo a este usuario en esta tienda?
+ * Sin rol todavía (sesión cargando) se muestra todo, como antes.
+ */
+export function isMenuItemVisible(item, { role, hasNetsuite = false } = {}) {
+  if (item.hideForNetsuite && hasNetsuite) return false;
+  if (!role) return true;
+  return item.roles.includes(role);
+}

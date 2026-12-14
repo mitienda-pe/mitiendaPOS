@@ -73,7 +73,11 @@ export const stockMovementsApi = {
     return unwrap(response);
   },
 
-  /** Ingreso / salida / merma. items: [{ producto_id, productoatributo_id?, cantidad }] */
+  /**
+   * Ingreso / salida / merma.
+   * items: [{ producto_id, productoatributo_id?, cantidad, costo_unitario? }]
+   * `costo_unitario` solo en ingresos: recalcula el costo promedio.
+   */
   async createMovement({ tipo, almacenId, motivo, items }) {
     const response = await apiClient.post('/inventory/movements', {
       tipo,
@@ -108,7 +112,11 @@ export const stockMovementsApi = {
   async getActivation() {
     const response = await apiClient.get('/store-config');
     const cfg = unwrap(response) ?? {};
-    return { enabled: Number(cfg.tiendageneral_sw_inventario) === 1 };
+    return {
+      enabled: Number(cfg.tiendageneral_sw_inventario) === 1,
+      // ¿Cobra IGV? Decide si el costo se pide sin IGV o tal como se pagó.
+      chargesTax: cfg.tax_regime?.cobra_igv ?? true,
+    };
   },
 
   async setActivation(enabled) {

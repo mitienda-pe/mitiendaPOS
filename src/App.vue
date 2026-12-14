@@ -253,7 +253,8 @@ import OpenShiftModal from './components/OpenShiftModal.vue';
 import CloseShiftModal from './components/CloseShiftModal.vue';
 import ImpersonationBanner from './components/ImpersonationBanner.vue';
 import AppUpdateBanner from './components/AppUpdateBanner.vue';
-import { MENU_ITEMS } from './config/menuItems';
+import { MENU_ITEMS, isMenuItemVisible } from './config/menuItems';
+import { storeHasNetsuite } from './config/netsuiteStores';
 import { useTawkTo } from './composables/useTawkTo';
 
 const authStore = useAuthStore();
@@ -297,9 +298,8 @@ const showMenuButton = computed(() => route.path !== '/menu');
 
 // Módulos visibles en el menú hamburguesa mobile (filtrados por rol)
 const visibleMenuItems = computed(() => {
-  const role = authStore.userRole;
-  if (!role) return MENU_ITEMS;
-  return MENU_ITEMS.filter(item => item.roles.includes(role));
+  const ctx = { role: authStore.userRole, hasNetsuite: storeHasNetsuite(authStore.selectedStore) };
+  return MENU_ITEMS.filter(item => isMenuItemVisible(item, ctx));
 });
 
 // Close mobile menu on navigation
