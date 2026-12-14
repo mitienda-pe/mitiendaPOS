@@ -93,7 +93,7 @@
             min="0"
             inputmode="numeric"
             placeholder="0"
-            :disabled="form.unlimited_stock"
+            :disabled="form.unlimited_stock || stockLocked"
             class="flex-1 px-4 py-4 border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100 disabled:text-gray-400"
           />
           <div class="flex flex-col items-center">
@@ -113,7 +113,11 @@
             </button>
           </div>
         </div>
-        <p class="text-xs text-gray-400 mt-1 ml-1">Ingresa la cantidad disponible o marca "Ilimitado".</p>
+        <p v-if="stockLocked" class="text-xs text-gray-500 mt-1 ml-1">
+          Tu tienda usa inventario con kardex: el stock se cambia registrando un movimiento en el backoffice
+          (Inventario), para que quede el motivo.
+        </p>
+        <p v-else class="text-xs text-gray-400 mt-1 ml-1">Ingresa la cantidad disponible o marca "Ilimitado".</p>
       </div>
 
       <!-- Visible en el POS -->
@@ -387,6 +391,12 @@ const form = reactive({
 // compras: el costo se guarda tal como lo pagó, sin convertir.
 const IGV_RATE = 0.18;
 const chargesTax = ref(true);
+
+// Inventario con kardex: en edición el stock no se toca desde aquí.
+const inventoryOn = ref(false);
+const stockLocked = computed(() => isEdit.value && inventoryOn.value);
+// Stock tal como se cargó al abrir la edición, para mandar solo un cambio real.
+const loadedStock = ref(null);
 const convertsCost = () => form.tax_affectation === 1 && chargesTax.value;
 const costToStored = (typed) => (convertsCost() ? typed / (1 + IGV_RATE) : typed);
 const costToTyped = (stored) => (convertsCost() ? stored * (1 + IGV_RATE) : stored);
@@ -431,7 +441,7 @@ const isValid = computed(() => {
   const nameOk = form.name.trim().length >= 3;
   const priceOk = form.price !== '' && form.price !== null && parseFloat(form.price) >= 0;
   // Stock obligatorio: un número >= 0, salvo que el producto sea de stock ilimitado.
-  const stockOk = form.unlimited_stock ||
+  const stockOk = form.unlimited_stock || stockLocked.value ||
     (form.stock !== '' && form.stock !== null && parseInt(form.stock) >= 0);
   return nameOk && priceOk && stockOk;
 });
@@ -575,7 +585,6 @@ const handleSubmit = async () => {
       barcode: form.barcode.trim(),
       price: parseFloat(form.price),
       cost: form.cost !== '' && form.cost !== null ? Math.round(costToStored(parseFloat(form.cost)) * 10000) / 10000 : null,
-      stock: form.stock,
       unlimited_stock: form.unlimited_stock,
       tax_affectation: form.tax_affectation,
       // ICBPER (Ley 30884). El backend rechaza con 422 si la tienda emite por
@@ -590,6 +599,13 @@ const handleSubmit = async () => {
     // desde aquí, al crear y al editar. `published` (tienda virtual) solo se fija
     // al crear —en false— y nunca se pisa al editar: esa decisión es del backoffice.
     payload.published_pos = form.published_pos;
+
+    // Stock: al crear, siempre. Al editar, solo si el usuario lo cambió: el
+    // valor que se cargó al abrir ya puede estar viejo (ventas del medio) y
+    // reenviarlo las pisaría. Con el inventario encendido no se manda nunca.
+    if (!isEdit.value || (!stockLocked.value && String(form.stock) !== loadedStock.value)) {
+      payload.stock = form.stock;
+    }
     if (!isEdit.value) {
       payload.published = false;
     }
@@ -634,6 +650,7 @@ const loadProductForEdit = async () => {
     form.barcode = product.barcode || '';
     form.price = product.price != null ? Number(product.price).toFixed(2) : '';
     form.stock = product.unlimited_stock ? '' : String(product.stock ?? '');
+    loadedStock.value = form.stock;
     form.unlimited_stock = !!product.unlimited_stock;
     form.category_id = product.category_id || '';
     form.brand_id = product.brand?.id || '';
@@ -666,6 +683,7 @@ onMounted(async () => {
       storeApi.getConfig().catch(() => null)
     ]);
     chargesTax.value = config?.tax_regime?.cobra_igv ?? true;
+    inventoryOn.value = Number(config?.tiendageneral_sw_inventario) === 1;
     if (catRes.success) categories.value = catRes.data;
     if (Array.isArray(brandList)) {
       brands.value = brandList
