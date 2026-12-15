@@ -102,15 +102,31 @@
             </div>
             <div class="col-span-2">
               <label class="block text-sm font-medium text-gray-700 mb-1">Número</label>
-              <input
-                v-model="f.numero_documento"
-                type="text"
-                maxlength="20"
-                :placeholder="f.tipo_documento === 'RUC' ? '11 dígitos' : f.tipo_documento === 'DNI' ? '8 dígitos' : 'Opcional'"
-                class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
-              />
+              <div class="flex gap-2">
+                <input
+                  v-model="f.numero_documento"
+                  type="text"
+                  maxlength="20"
+                  :inputmode="consultable ? 'numeric' : 'text'"
+                  :placeholder="f.tipo_documento === 'RUC' ? '11 dígitos' : f.tipo_documento === 'DNI' ? '8 dígitos' : 'Opcional'"
+                  class="flex-1 min-w-0 border border-gray-300 rounded-md px-3 py-2 text-sm"
+                  @keyup.enter="consultar"
+                />
+                <button
+                  v-if="consultable"
+                  type="button"
+                  class="text-sm border border-gray-300 rounded-md px-3 hover:bg-gray-50 whitespace-nowrap disabled:opacity-50"
+                  :disabled="!documentoCompleto || consultando"
+                  @click="consultar"
+                >
+                  {{ consultando ? 'Buscando…' : 'Buscar' }}
+                </button>
+              </div>
             </div>
           </div>
+          <p v-if="lookupMsg" :class="['text-xs -mt-1', lookupMsgType === 'warn' ? 'text-amber-700' : lookupMsgType === 'error' ? 'text-red-600' : 'text-green-700']">
+            {{ lookupMsg }}
+          </p>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Persona de contacto</label>
@@ -154,8 +170,8 @@
  * mostrando a su proveedor. El API valida RUC (11 dígitos) y DNI (8) y
  * rechaza documentos repetidos.
  */
-import { ref, onMounted } from 'vue';
-import { suppliersApi, apiError, SUPPLIER_DOCUMENT_TYPES } from '../../services/purchasesApi';
+import { ref, computed, watch, onMounted } from 'vue';
+import { suppliersApi, apiError, lookupSupplierDocument, SUPPLIER_DOCUMENT_TYPES } from '../../services/purchasesApi';
 
 const items = ref([]);
 const loading = ref(false);
@@ -170,6 +186,44 @@ const saving = ref(false);
 const formError = ref('');
 const editId = ref(null);
 const f = ref(emptyForm());
+
+// Consulta a SUNAT/RENIEC (Decolecta): se dispara sola al completar los
+// dígitos si el nombre está vacío, o con el botón para reemplazarlo.
+const consultando = ref(false);
+const lookupMsg = ref('');
+const lookupMsgType = ref('ok');
+const consultable = computed(() => ['RUC', 'DNI'].includes(f.value.tipo_documento));
+const documentoCompleto = computed(() => {
+  const n = (f.value.numero_documento || '').replace(/\s+/g, '');
+  return (f.value.tipo_documento === 'RUC' && /^\d{11}$/.test(n))
+    || (f.value.tipo_documento === 'DNI' && /^\d{8}$/.test(n));
+});
+
+async function consultar() {
+  if (!consultable.value || !documentoCompleto.value || consultando.value) return;
+  consultando.value = true;
+  lookupMsg.value = '';
+  try {
+    const r = await lookupSupplierDocument(f.value.numero_documento.replace(/\s+/g, ''), f.value.tipo_documento);
+    if (!r) {
+      lookupMsg.value = `No se encontró ese ${f.value.tipo_documento}. Puedes escribir el nombre a mano.`;
+      lookupMsgType.value = 'error';
+      return;
+    }
+    f.value.nombre = r.nombre;
+    lookupMsg.value = r.alerta || `Datos de ${f.value.tipo_documento === 'RUC' ? 'SUNAT' : 'RENIEC'}.`;
+    lookupMsgType.value = r.alerta ? 'warn' : 'ok';
+  } catch {
+    lookupMsg.value = 'No se pudo consultar el documento. Escribe el nombre a mano.';
+    lookupMsgType.value = 'error';
+  } finally {
+    consultando.value = false;
+  }
+}
+
+watch(documentoCompleto, (completo) => {
+  if (completo && formVisible.value && !f.value.nombre.trim()) consultar();
+});
 
 function emptyForm() {
   return { nombre: '', tipo_documento: 'RUC', numero_documento: '', contacto: '', telefono: '', email: '', nota: '' };
@@ -207,6 +261,7 @@ function abrir(s) {
       }
     : emptyForm();
   formError.value = '';
+  lookupMsg.value = '';
   formVisible.value = true;
 }
 

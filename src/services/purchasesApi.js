@@ -1,4 +1,5 @@
 import apiClient from './axios';
+import { customersApi } from './customersApi';
 
 /**
  * Compras de mercadería con costo, y proveedores (mismo API que el backoffice).
@@ -108,5 +109,36 @@ export const suppliersApi = {
     return unwrap(await apiClient.delete(`/suppliers/${id}`));
   },
 };
+
+/**
+ * Nombre del proveedor desde SUNAT (RUC) o RENIEC (DNI), vía la misma consulta
+ * a Decolecta que usa la ficha de clientes. Devuelve null si no se encontró.
+ * `alerta` avisa si el RUC no está ACTIVO o HABIDO (comprarle a un no habido
+ * complica usar la factura como crédito fiscal).
+ */
+export async function lookupSupplierDocument(numero, tipo) {
+  const kind = String(tipo).toLowerCase();
+  if (!['ruc', 'dni'].includes(kind)) return null;
+  const res = await customersApi.lookupDocument(numero, kind);
+  const d = res?.success ? res.data : null;
+  if (!d) return null;
+
+  if (kind === 'dni') {
+    const nombre = [d.nombres, d.apellidoPaterno, d.apellidoMaterno].filter(Boolean).join(' ').trim();
+    return nombre ? { nombre, alerta: null } : null;
+  }
+
+  const nombre = (d.razonSocial || d.nombre || '').trim();
+  if (!nombre) return null;
+  const estado = String(d.estado || '').toUpperCase();
+  const condicion = String(d.condicion || '').toUpperCase();
+  const problemas = [];
+  if (estado && estado !== 'ACTIVO') problemas.push(`estado ${estado}`);
+  if (condicion && condicion !== 'HABIDO') problemas.push(`condición ${condicion}`);
+  return {
+    nombre,
+    alerta: problemas.length ? `Ojo: en SUNAT figura con ${problemas.join(' y ')}.` : null,
+  };
+}
 
 export default purchasesApi;

@@ -148,6 +148,8 @@
               <input v-model="qNombre" type="text" maxlength="150" placeholder="Nombre o razón social" class="sm:col-span-2 border border-gray-300 rounded-md px-3 py-2 text-sm" />
               <input v-model="qRuc" type="text" inputmode="numeric" maxlength="11" placeholder="RUC (opcional)" class="border border-gray-300 rounded-md px-3 py-2 text-sm" />
             </div>
+            <p v-if="qBuscando" class="text-xs text-gray-500">Buscando el RUC en SUNAT…</p>
+            <p v-else-if="qLookupMsg" :class="['text-xs', qLookupWarn ? 'text-amber-700' : 'text-green-700']">{{ qLookupMsg }}</p>
             <div class="flex justify-end gap-2">
               <button type="button" class="text-sm text-gray-600 px-3 py-1.5" @click="quickVisible = false">Cancelar</button>
               <button
@@ -355,7 +357,7 @@
  *
  * El almacén por defecto es el de la sucursal del turno activo.
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import InventoryLineItems from '../../components/inventory/InventoryLineItems.vue';
 import { useShiftStore } from '../../stores/shift';
 import { storeApi } from '../../services/storeApi';
@@ -364,6 +366,7 @@ import {
   purchasesApi,
   suppliersApi,
   apiError,
+  lookupSupplierDocument,
   PURCHASE_DOCUMENT_TYPES,
   PURCHASE_STATUS_LABELS,
 } from '../../services/purchasesApi';
@@ -405,6 +408,33 @@ const quickVisible = ref(false);
 const quickSaving = ref(false);
 const qNombre = ref('');
 const qRuc = ref('');
+const qBuscando = ref(false);
+const qLookupMsg = ref('');
+const qLookupWarn = ref(false);
+
+// Al completar los 11 dígitos, trae la razón social de SUNAT (Decolecta).
+watch(qRuc, async (ruc) => {
+  qLookupMsg.value = '';
+  if (!/^\d{11}$/.test(ruc.trim())) return;
+  qBuscando.value = true;
+  try {
+    const r = await lookupSupplierDocument(ruc.trim(), 'RUC');
+    if (qRuc.value.trim() !== ruc.trim()) return; // cambió mientras buscaba
+    if (r) {
+      qNombre.value = r.nombre;
+      qLookupMsg.value = r.alerta || 'Razón social de SUNAT.';
+      qLookupWarn.value = !!r.alerta;
+    } else {
+      qLookupMsg.value = 'No se encontró ese RUC; escribe el nombre a mano.';
+      qLookupWarn.value = true;
+    }
+  } catch {
+    qLookupMsg.value = 'No se pudo consultar SUNAT; escribe el nombre a mano.';
+    qLookupWarn.value = true;
+  } finally {
+    qBuscando.value = false;
+  }
+});
 
 // Detalle
 const detalleVisible = ref(false);
@@ -556,6 +586,7 @@ async function crearProveedor() {
     fProveedor.value = nuevo?.id ?? null;
     qNombre.value = '';
     qRuc.value = '';
+    qLookupMsg.value = '';
     quickVisible.value = false;
   } catch (e) {
     notify(apiError(e, 'No se pudo crear el proveedor'), 'error');
