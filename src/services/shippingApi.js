@@ -79,7 +79,11 @@ export const shippingApi = {
    * @param {number} customerId
    */
   async getCustomerAddresses(customerId) {
-    const response = await apiClient.get(`/customers/${customerId}/addresses`);
+    // include_recent_orders: suma los destinos de pedidos anteriores que aún no
+    // están en la libreta (vienen con `source: 'order'` e `id: null`).
+    const response = await apiClient.get(`/customers/${customerId}/addresses`, {
+      params: { include_recent_orders: 1 }
+    });
     return response.data?.data || [];
   },
 

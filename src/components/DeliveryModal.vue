@@ -20,17 +20,22 @@
             <div class="space-y-2 max-h-40 overflow-y-auto">
               <button
                 v-for="addr in savedAddresses"
-                :key="addr.id"
+                :key="addressKey(addr)"
                 type="button"
                 :class="[
                   'w-full text-left px-3 py-2 rounded-lg border-2 transition-all',
-                  selectedAddressId === addr.id
+                  selectedAddressKey === addressKey(addr)
                     ? 'border-primary-500 bg-primary-50'
                     : 'border-gray-200 hover:border-gray-300'
                 ]"
                 @click="selectSavedAddress(addr)"
               >
-                <div class="font-medium text-sm text-gray-900">{{ addr.address }}</div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-sm text-gray-900">
+                    {{ addr.address }}<template v-if="addr.interior"> · {{ addr.interior }}</template>
+                  </span>
+                  <span v-if="addr.source === 'order'" class="shrink-0 text-xs text-gray-500">Pedido anterior</span>
+                </div>
                 <div class="text-xs text-gray-500">
                   {{ [addr.district, addr.province, addr.department].filter(Boolean).join(' / ') }}
                 </div>
@@ -253,7 +258,7 @@ const emptyForm = () => ({
 const form = ref(emptyForm());
 const ubigeo = ref(null);
 const savedAddresses = ref([]);
-const selectedAddressId = ref(null);
+const selectedAddressKey = ref(null);
 const sameAsCustomer = ref(false);
 
 const serviceOptions = ref([]);
@@ -283,13 +288,26 @@ function close() {
   emit('update:modelValue', false);
 }
 
+/**
+ * Las direcciones de la libreta tienen id; las sacadas de pedidos anteriores no
+ * (`source: 'order'`), así que se identifican por el pedido.
+ */
+function addressKey(addr) {
+  return addr.id ? `book-${addr.id}` : `order-${addr.order_id}`;
+}
+
 function selectSavedAddress(addr) {
-  selectedAddressId.value = addr.id;
-  form.value.customer_address_id = addr.id;
+  selectedAddressKey.value = addressKey(addr);
+  form.value.customer_address_id = addr.id || null;
   form.value.address = addr.address || '';
   form.value.interior = addr.interior || '';
   form.value.reference = addr.reference || '';
   if (addr.phone) form.value.receiver_phone = addr.phone;
+  // Solo los pedidos anteriores traen quién recibió; en la libreta no se guarda.
+  if (addr.receiver_first_name || addr.receiver_last_name) {
+    form.value.receiver_first_name = addr.receiver_first_name || '';
+    form.value.receiver_last_name = addr.receiver_last_name || '';
+  }
 
   ubigeo.value = {
     ubigeo_id: Number(addr.ubigeo_id),
@@ -438,7 +456,9 @@ watch(
 
     if (props.initialAddress) {
       form.value = { ...emptyForm(), ...props.initialAddress };
-      selectedAddressId.value = props.initialAddress.customer_address_id ?? null;
+      selectedAddressKey.value = props.initialAddress.customer_address_id
+        ? `book-${props.initialAddress.customer_address_id}`
+        : null;
       ubigeo.value = {
         ubigeo_id: props.initialAddress.ubigeo_id,
         department: props.initialAddress.department || '',
@@ -455,11 +475,18 @@ watch(
     ubigeo.value = null;
     quote.value = null;
     quoteError.value = '';
-    selectedAddressId.value = null;
+    selectedAddressKey.value = null;
     selectedServiceCode.value = null;
     serviceOptions.value = [];
     fechasDisponibles.value = [];
     sameAsCustomer.value = false;
+
+    // Cliente recurrente: se deja marcada su dirección habitual (la predeterminada
+    // de la libreta o, si no tiene, la del último pedido) y el watcher del ubigeo
+    // cotiza solo. El vendedor confirma o elige otra. Se salta las direcciones sin
+    // distrito: no se pueden cotizar y obligarían a completarlo igual.
+    const habitual = savedAddresses.value.find((a) => Number(a.ubigeo_id) > 0);
+    if (habitual) selectSavedAddress(habitual);
   }
 );
 </script>
