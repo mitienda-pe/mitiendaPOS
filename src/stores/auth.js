@@ -32,7 +32,7 @@ const decodeJwtPayload = (token) => {
 // Normaliza el `data` de /pos/access a un objeto de flags booleanos.
 // Centraliza el set de módulos para que los getters can* y el sidebar de
 // Settings lean una sola estructura. Default a false si el backend no lo envía.
-const normalizeAccessFlags = (access) => {
+export const normalizeAccessFlags = (access) => {
   const a = access || {};
   return {
     plan: a.plan ?? null,

@@ -124,7 +124,7 @@
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
-import { useAuthStore } from '../stores/auth';
+import { useAuthStore, normalizeAccessFlags } from '../stores/auth';
 import { useCashierStore } from '../stores/cashier';
 import { authApi } from '../services/authApi';
 
@@ -210,8 +210,17 @@ const handleLogin = async () => {
     localStorage.setItem('selected_store', JSON.stringify(authStore.selectedStore));
 
     // 2b. Validar que la tienda tenga mod_pos habilitado.
-    // assertPosAccess() lanza si la tienda no tiene PDV.
-    await authStore.assertPosAccess();
+    // assertPosAccess() lanza si la tienda no tiene PDV. Su respuesta trae los
+    // flags por tienda (envío a domicilio, referido, NetSuite…): guardarlos
+    // igual que en el login de admin, o el cajero ve esas opciones apagadas.
+    const access = await authStore.assertPosAccess();
+    authStore.selectedStore = {
+      ...authStore.selectedStore,
+      netsuite_enabled: !!access?.netsuite_enabled,
+      access: normalizeAccessFlags(access)
+    };
+    localStorage.setItem('selected_store', JSON.stringify(authStore.selectedStore));
+    await authStore.fetchBillingStatus();
 
     // 3. Auto-autenticar en cashierStore
     cashierStore.cashier = {
