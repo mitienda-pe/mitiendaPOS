@@ -50,53 +50,62 @@
               <div class="mb-4">
                 <div class="font-medium mb-2">Método de pago:</div>
                 <div class="grid grid-cols-3 gap-3">
-                  <button v-if="isMethodVisible('efectivo')" @click="selectPaymentMethod('efectivo')" :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
-                    paymentMethod === 'efectivo'
+                  <button @click="selectPaymentMethod('efectivo')" :disabled="!isMethodVisible('efectivo')"
+                    :title="isMethodVisible('efectivo') ? undefined : disabledMethodHint('efectivo')" :class="[
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
+                    !isMethodVisible('efectivo')
+                      ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
+                      : paymentMethod === 'efectivo'
                       ? 'bg-green-600 text-white'
                       : 'bg-green-100 hover:bg-green-200 text-green-800'
                   ]">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="2" y="6" width="20" height="12" rx="2"></rect>
                       <circle cx="12" cy="12" r="2"></circle>
                       <path d="M6 12h.01M18 12h.01"></path>
                     </svg>
-                    {{ methodLabel('efectivo', 'Efectivo') }}
+                    <span class="truncate" :title="isMethodVisible('efectivo') ? methodLabel('efectivo', 'Efectivo') : undefined">{{ methodLabel('efectivo', 'Efectivo') }}</span>
                   </button>
-                  <button v-if="isMethodVisible('tarjeta')" @click="selectPaymentMethod('tarjeta')" :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
-                    paymentMethod === 'tarjeta'
+                  <button @click="selectPaymentMethod('tarjeta')" :disabled="!isMethodVisible('tarjeta')"
+                    :title="isMethodVisible('tarjeta') ? undefined : disabledMethodHint('tarjeta')" :class="[
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
+                    !isMethodVisible('tarjeta')
+                      ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
+                      : paymentMethod === 'tarjeta'
                       ? 'bg-primary-600 text-white'
                       : 'bg-primary-100 hover:bg-primary-200 text-primary-800'
                   ]">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
                       <line x1="1" y1="10" x2="23" y2="10"></line>
                     </svg>
-                    {{ methodLabel('tarjeta', 'Tarjeta') }}
+                    <span class="truncate" :title="isMethodVisible('tarjeta') ? methodLabel('tarjeta', 'Tarjeta') : undefined">{{ methodLabel('tarjeta', 'Tarjeta') }}</span>
                   </button>
-                  <button v-if="isMethodVisible('banco')" @click="selectPaymentMethod('banco')" :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
-                    paymentMethod === 'banco'
+                  <button @click="selectPaymentMethod('banco')" :disabled="!isMethodVisible('banco')"
+                    :title="isMethodVisible('banco') ? undefined : disabledMethodHint('banco')" :class="[
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
+                    !isMethodVisible('banco')
+                      ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
+                      : paymentMethod === 'banco'
                       ? 'bg-blue-600 text-white'
                       : 'bg-blue-100 hover:bg-blue-200 text-blue-800'
                   ]">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <line x1="12" y1="1" x2="12" y2="3"></line>
                       <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
                       <line x1="12" y1="21" x2="12" y2="23"></line>
                     </svg>
-                    {{ methodLabel('banco', 'Transferencia') }}
+                    <span class="truncate" :title="isMethodVisible('banco') ? methodLabel('banco', 'Transferencia') : undefined">{{ methodLabel('banco', 'Transferencia') }}</span>
                   </button>
                   <button @click="selectPaymentMethod('nota_credito')" disabled :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
                     'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
                   ]">
 
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                       <polyline points="14 2 14 8 20 8" />
@@ -107,13 +116,16 @@
 
                     Nota C.
                   </button>
-                  <button v-if="isMethodVisible('qr')" @click="selectPaymentMethod('qr')" :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
-                    paymentMethod === 'qr'
+                  <button @click="selectPaymentMethod('qr')" :disabled="!isMethodVisible('qr')"
+                    :title="isMethodVisible('qr') ? undefined : disabledMethodHint('qr')" :class="[
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
+                    !isMethodVisible('qr')
+                      ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
+                      : paymentMethod === 'qr'
                       ? 'bg-purple-600 text-white'
                       : 'bg-purple-100 hover:bg-purple-200 text-purple-800'
                   ]">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                       <rect x="7" y="7" width="3" height="3"></rect>
@@ -121,15 +133,15 @@
                       <rect x="7" y="14" width="3" height="3"></rect>
                       <rect x="14" y="14" width="3" height="3"></rect>
                     </svg>
-                    {{ methodLabel('qr', 'Pago con QR') }}
+                    <span class="truncate" :title="isMethodVisible('qr') ? methodLabel('qr', 'Pago con QR') : undefined">{{ methodLabel('qr', 'Pago con QR') }}</span>
                   </button>
                   <button v-if="isMethodVisible('kasnet-qr')" @click="selectPaymentMethod('kasnet-qr')" :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
                     paymentMethod === 'kasnet-qr'
                       ? 'bg-purple-600 text-white'
                       : 'bg-purple-100 hover:bg-purple-200 text-purple-800'
                   ]">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                       <rect x="7" y="7" width="3" height="3"></rect>
@@ -137,15 +149,15 @@
                       <rect x="7" y="14" width="3" height="3"></rect>
                       <rect x="14" y="14" width="3" height="3"></rect>
                     </svg>
-                    {{ methodLabel('kasnet-qr', 'Kasnet QR') }}
+                    <span class="truncate" :title="methodLabel('kasnet-qr', 'Kasnet QR')">{{ methodLabel('kasnet-qr', 'Kasnet QR') }}</span>
                   </button>
                   <button v-if="isMethodVisible('ligo-qr')" @click="selectPaymentMethod('ligo-qr')" :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
                     paymentMethod === 'ligo-qr'
                       ? 'bg-purple-600 text-white'
                       : 'bg-purple-100 hover:bg-purple-200 text-purple-800'
                   ]">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                       <rect x="7" y="7" width="3" height="3"></rect>
@@ -153,14 +165,14 @@
                       <rect x="7" y="14" width="3" height="3"></rect>
                       <rect x="14" y="14" width="3" height="3"></rect>
                     </svg>
-                    {{ methodLabel('ligo-qr', 'Ligo QR') }}
+                    <span class="truncate" :title="methodLabel('ligo-qr', 'Ligo QR')">{{ methodLabel('ligo-qr', 'Ligo QR') }}</span>
                   </button>
                   <button @click="selectPaymentMethod('credito')" disabled :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
                     'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
                   ]">
 
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
                       <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
@@ -172,11 +184,11 @@
                     Crédito
                   </button>
                   <button @click="selectPaymentMethod('giftcard')" disabled :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
                     'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
                   ]">
 
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="3" y="8" width="18" height="4" rx="1" />
                       <path d="M12 8v13" />
@@ -187,11 +199,11 @@
                     Gift Card
                   </button>
                   <button @click="selectPaymentMethod('puntos')" disabled :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
                     'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
                   ]">
 
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
                       <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
@@ -208,7 +220,7 @@
                   <button @click="selectPaymentMethod('mercadopago')" :disabled="!isMethodVisible('mercadopago')"
                     :title="isMethodVisible('mercadopago') ? 'Link de pago de Mercado Pago' : 'Configura Mercado Pago en las pasarelas de la tienda para cobrar con link'"
                     :class="[
-                    'btn flex items-center justify-center py-3 rounded-lg transition-colors duration-200',
+                    'btn flex items-center justify-center min-w-0 px-2 py-3 rounded-lg transition-colors duration-200',
                     !isMethodVisible('mercadopago')
                       ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
                       : paymentMethod === 'mercadopago'
@@ -216,7 +228,7 @@
                         : 'bg-primary-100 hover:bg-primary-200 text-primary-800'
                   ]">
 
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                       <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
@@ -647,7 +659,7 @@
                     ? 'bg-primary-600 hover:bg-primary-700 text-white'
                     : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                 ]" :disabled="!isPaymentValid">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none"
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" viewBox="0 0 24 24" fill="none"
                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 5v14M5 12h14"></path>
                   </svg>
@@ -773,7 +785,7 @@
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                 </svg>
-                <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
                 {{ emitting ? 'Emitiendo...' : 'Emitir comprobante' }}
@@ -911,6 +923,12 @@ const isMethodVisible = (code) => {
   }
   return !!DEFAULT_VISIBLE_METHODS[code];
 };
+
+// Por qué un método aparece apagado. Los desactiva la tienda en Formas de pago;
+// 'qr' además se apaga si la tienda no subió su QR de Yape/Plin.
+const disabledMethodHint = (code) => code === 'qr'
+  ? 'Actívalo en Formas de pago y sube el QR de Yape o Plin en las pasarelas de la tienda'
+  : 'Desactivado en Formas de pago';
 
 // Nombre visible del método: usa el personalizado por la tienda si existe.
 const methodLabel = (code, fallback) => paymentMethodsStore.byCode[code]?.nombre || fallback;
