@@ -102,13 +102,15 @@
                   >
                     <option value="DNI">DNI</option>
                     <option value="RUC">RUC</option>
+                    <!-- Una Factura exige RUC: el CE solo aplica a Boleta. -->
+                    <option v-if="selectedDocumentType === 'boleta'" value="CE">Carné de Extranjería</option>
                   </select>
                   <input
                     ref="docInput"
                     v-model="numDoc"
                     type="text"
-                    :placeholder="tipoDoc === 'DNI' ? '8 dígitos' : '11 dígitos'"
-                    :maxlength="tipoDoc === 'DNI' ? 8 : 11"
+                    :placeholder="DOC_RULES[tipoDoc].placeholder"
+                    :maxlength="DOC_RULES[tipoDoc].maxLength"
                     class="p-2 border rounded-lg focus:ring-2 focus:ring-primary-500 flex-1"
                     @input="handleDocumentInput"
                     @keyup.enter="searchCustomer"
@@ -135,7 +137,7 @@
                       {{ customerFound.name || customerFound.razonSocial || `${customerFound.nombres || ''} ${customerFound.apellidos || ''}`.trim() || 'Cliente' }}
                     </p>
                     <p class="text-xs text-gray-600">
-                      {{ customerFound.document_type === '1' ? 'DNI' : customerFound.document_type === '2' || customerFound.document_type === '6' ? 'RUC' : customerFound.tipoDoc }}: {{ customerFound.document_number || customerFound.numDoc }}
+                      {{ docLabel(customerFound.document_type) }}: {{ customerFound.document_number || customerFound.numDoc }}
                     </p>
                     <p v-if="customerFound.email || customerFound.correoElectronico" class="text-xs text-gray-600">
                       {{ customerFound.email || customerFound.correoElectronico }}
@@ -182,8 +184,8 @@
                 <p class="text-xs text-gray-600 mb-3">Complete los datos para crear un nuevo cliente:</p>
 
                 <div class="space-y-2">
-                  <!-- DNI: Nombres y Apellidos -->
-                  <template v-if="tipoDoc === 'DNI'">
+                  <!-- DNI / CE: Nombres y Apellidos -->
+                  <template v-if="tipoDoc !== 'RUC'">
                     <input
                       v-model="newCustomer.nombres"
                       type="text"
@@ -307,6 +309,26 @@ const emit = defineEmits(['update:modelValue', 'start']);
 const selectedDocumentType = ref('boleta'); // 'boleta' o 'factura'
 const selectedDeliveryMode = ref('mostrador'); // 'mostrador' o 'domicilio'
 const tipoDoc = ref('DNI');
+
+// Reglas por tipo de documento. `code` es el id de la tabla `documentos`
+// (1=DNI, 2=RUC, 5=Carné de Extranjería); el API lo usa también como
+// documento del adquirente en la boleta (SUNAT 1/6/4).
+// El CE no se consulta en RENIEC/SUNAT y puede llevar letras: 9 a 12
+// caracteres alfanuméricos, misma regla que la emisión manual.
+const DOC_RULES = {
+  DNI: { code: '1', placeholder: '8 dígitos', maxLength: 8, pattern: /^\d{8}$/, error: 'El DNI debe tener 8 dígitos', lookup: true },
+  RUC: { code: '2', placeholder: '11 dígitos', maxLength: 11, pattern: /^\d{11}$/, error: 'El RUC debe tener 11 dígitos', lookup: true },
+  CE: { code: '5', placeholder: '9 a 12 caracteres', maxLength: 12, pattern: /^[A-Z0-9]{9,12}$/, error: 'El Carné de Extranjería debe tener entre 9 y 12 caracteres alfanuméricos', lookup: false }
+};
+
+const docLabel = (type) => {
+  const t = String(type ?? '').toLowerCase();
+  if (t === '1' || t === 'dni') return 'DNI';
+  if (t === '2' || t === '6' || t === 'ruc') return 'RUC';
+  if (t === '5' || t === 'ce') return 'CE';
+  if (t === '4') return 'Pasaporte';
+  return type || 'Doc.';
+};
 const numDoc = ref('');
 const customerFound = ref(null);
 const searching = ref(false);
@@ -320,11 +342,14 @@ const updateCustomer = ref({
 
 // Watch for document type changes and adjust tipoDoc accordingly
 watch(selectedDocumentType, (newType) => {
+  const previous = tipoDoc.value;
   if (newType === 'factura') {
-    tipoDoc.value = 'RUC'; // Factura requiere RUC
+    tipoDoc.value = 'RUC'; // Factura requiere RUC (el CE no aplica)
   } else if (tipoDoc.value === 'RUC') {
     tipoDoc.value = 'DNI'; // Reset to DNI if was RUC
   }
+  // Si el tipo cambió (p. ej. CE → RUC), el número tipeado ya no corresponde
+  if (tipoDoc.value !== previous) handleDocumentChange();
 });
 
 const newCustomer = ref({
@@ -352,7 +377,7 @@ watch(() => props.modelValue, (value) => {
 });
 
 const isNewCustomerValid = computed(() => {
-  if (tipoDoc.value === 'DNI') {
+  if (tipoDoc.value !== 'RUC') {
     return newCustomer.value.nombres && newCustomer.value.apellidos;
   } else {
     return newCustomer.value.razonSocial;
@@ -373,8 +398,10 @@ const handleDocumentChange = () => {
 };
 
 const handleDocumentInput = () => {
-  // Only allow numbers
-  numDoc.value = numDoc.value.replace(/\D/g, '');
+  // DNI/RUC: solo números. CE: letras y números, en mayúsculas.
+  numDoc.value = tipoDoc.value === 'CE'
+    ? numDoc.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    : numDoc.value.replace(/\D/g, '');
 
   // Clear previous results
   customerFound.value = null;
@@ -384,9 +411,9 @@ const handleDocumentInput = () => {
 const searchCustomer = async () => {
   if (!numDoc.value) return;
 
-  const expectedLength = tipoDoc.value === 'DNI' ? 8 : 11;
-  if (numDoc.value.length !== expectedLength) {
-    alert(`El ${tipoDoc.value} debe tener ${expectedLength} dígitos`);
+  const rule = DOC_RULES[tipoDoc.value];
+  if (!rule.pattern.test(numDoc.value)) {
+    alert(rule.error);
     return;
   }
 
@@ -395,8 +422,8 @@ const searchCustomer = async () => {
 
   try {
     // Step 1: Search in our database first
-    // Use MiTienda internal codes: DNI=1, RUC=2
-    const documentType = tipoDoc.value === 'DNI' ? '1' : '2';
+    // Use MiTienda internal codes: DNI=1, RUC=2, CE=5
+    const documentType = rule.code;
     const searchResponse = await customersApi.searchByDocument(numDoc.value, documentType);
 
     if (searchResponse.success && searchResponse.found) {
@@ -409,6 +436,20 @@ const searchCustomer = async () => {
       console.log('   - tipoDoc seleccionado:', tipoDoc.value);
       console.log('   - selectedDocumentType:', selectedDocumentType.value);
       console.log('   - customerFound completo:', JSON.stringify(customerFound.value, null, 2));
+    } else if (!rule.lookup) {
+      // CE: no hay padrón que consultar, se piden los datos a mano
+      customerFound.value = null;
+      showCreateForm.value = true;
+      newCustomer.value.nombres = '';
+      newCustomer.value.apellidos = '';
+      newCustomer.value.razonSocial = '';
+      newCustomer.value.correoElectronico = '';
+      newCustomer.value.telefono = '';
+      newCustomer.value.direccion = '';
+      newCustomer.value.departamento = '';
+      newCustomer.value.provincia = '';
+      newCustomer.value.distrito = '';
+      newCustomer.value.ubigeo = '';
     } else {
       // Step 2: Customer not found, lookup in Decolecta API
       const lookupResponse = await customersApi.lookupDocument(
@@ -475,7 +516,7 @@ const createAndSelectCustomer = async () => {
       email: newCustomer.value.correoElectronico,
       telefono: newCustomer.value.telefono,
       numeroDocumento: numDoc.value,
-      tipoDocumento: tipoDoc.value === 'DNI' ? '1' : '2', // MiTienda codes: DNI=1, RUC=2
+      tipoDocumento: DOC_RULES[tipoDoc.value].code, // MiTienda codes: DNI=1, RUC=2, CE=5
       direccion: newCustomer.value.direccion,
       departamento: newCustomer.value.departamento,
       provincia: newCustomer.value.provincia,

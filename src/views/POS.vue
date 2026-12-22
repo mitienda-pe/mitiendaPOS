@@ -2826,7 +2826,7 @@ const getPaymentMethodName = (method) => {
               <strong>Cliente:</strong>
               {{ selectedCustomer.name }}
               <span v-if="selectedCustomer.document_number">
-                ({{ selectedCustomer.document_type === '1' ? 'DNI' : 'RUC' }}: {{ selectedCustomer.document_number }})
+                ({{ selectedCustomer.document_type === '1' ? 'DNI' : selectedCustomer.document_type === '5' ? 'CE' : 'RUC' }}: {{ selectedCustomer.document_number }})
               </span>
             </span>
 
@@ -3068,7 +3068,7 @@ const getPaymentMethodName = (method) => {
         <strong>Cliente:</strong>
         {{ selectedCustomer.name }}
         <span v-if="selectedCustomer.document_number" class="text-gray-500">
-          ({{ selectedCustomer.document_type === '1' ? 'DNI' : 'RUC' }}: {{ selectedCustomer.document_number }})
+          ({{ selectedCustomer.document_type === '1' ? 'DNI' : selectedCustomer.document_type === '5' ? 'CE' : 'RUC' }}: {{ selectedCustomer.document_number }})
         </span>
       </div>
 

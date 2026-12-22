@@ -546,6 +546,11 @@ const getDocumentTypeName = () => {
 
 // Helper para tipo de documento del cliente (DNI/RUC)
 const getDocumentTypeLabel = () => {
+  // Carné de Extranjería (documentos.documento_id = 5): va en boleta, así que
+  // la serie B diría "DNI" por error.
+  const customerType = props.customer?.document_type?.toString().toLowerCase();
+  if (customerType === '5' || customerType === 'ce') return 'CE';
+
   // Si hay comprobante electrónico, determinar por la serie
   if (props.billingDocument?.serie) {
     const serie = props.billingDocument.serie.toString().toUpperCase();

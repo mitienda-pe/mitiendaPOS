@@ -66,7 +66,7 @@
                           {{ customer.name || `${customer.nombres || ''} ${customer.apellidos || ''}`.trim() }}
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm">
-                          {{ customer.document_type === '1' ? 'DNI' : 'RUC' }}: {{ customer.document_number }}
+                          {{ customer.document_type === '1' ? 'DNI' : customer.document_type === '5' ? 'CE' : 'RUC' }}: {{ customer.document_number }}
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm">
                           <button
