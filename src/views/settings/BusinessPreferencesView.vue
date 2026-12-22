@@ -91,6 +91,24 @@
         </p>
       </section>
 
+      <section class="bg-white rounded-lg shadow-sm p-5">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">Pagos con tarjeta</h2>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input
+            v-model="form.tiendageneral_sw_pos_tarjeta_autorizacion"
+            type="checkbox"
+            class="rounded text-primary-600 focus:ring-primary-500 h-4 w-4"
+          />
+          <span class="text-sm text-gray-700">Exigir el número de autorización</span>
+        </label>
+
+        <p class="text-xs text-gray-400 mt-2">
+          Si está activo, el cajero no puede registrar un pago con tarjeta sin el número de
+          autorización del voucher. Desactívalo si prefieres que sea opcional.
+        </p>
+      </section>
+
       <div class="flex justify-end">
         <button type="submit" :disabled="saving" class="btn-primary">
           {{ saving ? 'Guardando...' : 'Guardar cambios' }}
@@ -131,6 +149,7 @@ const form = reactive({
   tiendageneral_montomaximo: 100000,
   tiendageneral_sw_pos_entregaadomicilio: false,
   tiendageneral_sw_pos_referido: false,
+  tiendageneral_sw_pos_tarjeta_autorizacion: true,
 });
 
 const showMessage = (text, type = 'success') => {
@@ -155,6 +174,8 @@ const loadData = async () => {
       deliveryBlockReason.value = config.pos_delivery_config_reason ?? null;
       form.tiendageneral_sw_pos_referido = Number(config.tiendageneral_sw_pos_referido) === 1;
       referralBlockReason.value = config.pos_referral_config_reason ?? null;
+      // Default obligatorio: solo es opcional si la API dice 0 explícitamente.
+      form.tiendageneral_sw_pos_tarjeta_autorizacion = Number(config.tiendageneral_sw_pos_tarjeta_autorizacion ?? 1) !== 0;
     }
   } catch (e) {
     showMessage('No se pudieron cargar las preferencias.', 'error');
@@ -173,6 +194,7 @@ const handleSave = async () => {
       tiendageneral_montomaximo: form.tiendageneral_montomaximo,
       tiendageneral_sw_pos_entregaadomicilio: form.tiendageneral_sw_pos_entregaadomicilio ? 1 : 0,
       tiendageneral_sw_pos_referido: form.tiendageneral_sw_pos_referido ? 1 : 0,
+      tiendageneral_sw_pos_tarjeta_autorizacion: form.tiendageneral_sw_pos_tarjeta_autorizacion ? 1 : 0,
     });
     if (updated) {
       deliveryBlockReason.value = updated.pos_delivery_config_reason ?? null;

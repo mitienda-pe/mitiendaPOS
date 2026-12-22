@@ -336,18 +336,20 @@
                   <RightToLeftMoneyInput v-model="paymentAmount" label="Monto cargado"
                     helpText="Ingrese el monto cargado por la tarjeta" />
                   <label class="block text-sm font-medium text-gray-700 mb-1 mt-2">
-                    Número de autorización <span class="text-red-500">*</span>
+                    Número de autorización
+                    <span v-if="cardAuthRequired" class="text-red-500">*</span>
+                    <span v-else class="text-gray-400 font-normal">(opcional)</span>
                   </label>
                   <input
                     type="text"
                     v-model="cardCode"
                     placeholder="Ej: 123456"
-                    required
+                    :required="cardAuthRequired"
                     maxlength="100"
                     class="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    :class="{'border-red-500': paymentMethod === 'tarjeta' && !cardCode && attemptedSubmit}"
+                    :class="{'border-red-500': cardAuthMissing && attemptedSubmit}"
                   />
-                  <p v-if="paymentMethod === 'tarjeta' && !cardCode && attemptedSubmit" class="text-xs text-red-600 mt-1">
+                  <p v-if="cardAuthMissing && attemptedSubmit" class="text-xs text-red-600 mt-1">
                     Este campo es obligatorio para pagos con tarjeta
                   </p>
                   <p class="text-xs text-gray-500 mt-1">
@@ -998,6 +1000,11 @@ const paymentAmount = ref(0);
 const cashAmount = ref(0);
 const change = ref(0);
 const cardCode = ref('');
+// La tienda decide si el número de autorización es obligatorio (Preferencias).
+const cardAuthRequired = computed(() => authStore.cardAuthRequired);
+const cardAuthMissing = computed(() =>
+  paymentMethod.value === 'tarjeta' && cardAuthRequired.value && !cardCode.value.trim()
+);
 const bankOperationNumber = ref('');
 const qrOperationNumber = ref('');
 const creditNoteNumber = ref('');
@@ -1525,7 +1532,7 @@ const isPaymentValid = computed(() => {
   }
 
   // Validar campos específicos por método de pago
-  if (paymentMethod.value === 'tarjeta' && !cardCode.value) {
+  if (cardAuthMissing.value) {
     return false;
   }
 
@@ -1696,7 +1703,7 @@ const addPayment = () => {
   attemptedSubmit.value = true;
 
   // Validar campos obligatorios según método de pago
-  if (paymentMethod.value === 'tarjeta' && !cardCode.value) {
+  if (cardAuthMissing.value) {
     console.warn('⚠️ [PaymentModal] Falta número de autorización para pago con tarjeta');
     return;
   }
@@ -1831,7 +1838,7 @@ const addPayment = () => {
           adjustedAmount: amount
         });
       }
-      reference = `Auth: ${cardCode.value}`;
+      reference = cardCode.value.trim() ? `Auth: ${cardCode.value.trim()}` : '';
       break;
     case 'banco':
       amount = Math.min(paymentAmount.value, props.remainingAmount);
@@ -1921,7 +1928,7 @@ const addPayment = () => {
   };
 
   // Agregar número de autorización si es pago con tarjeta
-  if (paymentMethod.value === 'tarjeta' && cardCode.value) {
+  if (paymentMethod.value === 'tarjeta' && cardCode.value.trim()) {
     paymentData.authorization_number = cardCode.value.trim();
     console.log('💳 [PaymentModal] authorization_number agregado:', cardCode.value);
   }

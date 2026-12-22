@@ -53,6 +53,10 @@ export const normalizeAccessFlags = (access) => {
     deliveryDisabledReason: a.pos_delivery_disabled_reason ?? null,
     // Referido en el carrito: interruptor de Preferencias + módulo de referidos.
     referral: !!a.pos_referral_enabled,
+    // Número de autorización en pagos con tarjeta. Obligatorio salvo que la
+    // tienda lo apague en Preferencias: si el backend no manda el flag (sesión
+    // vieja en caché) se sigue exigiendo, como siempre.
+    cardAuthRequired: a.pos_card_auth_required !== false,
   };
 };
 
@@ -127,6 +131,7 @@ export const useAuthStore = defineStore('auth', {
     canBranchStock() { return !!this.accessFlags.branchStock; },
     canDelivery() { return !!this.accessFlags.delivery; },
     canReferral() { return !!this.accessFlags.referral; },
+    cardAuthRequired() { return this.accessFlags.cardAuthRequired !== false; },
     canNetsuite() {
       return !!this.accessFlags.netsuite || !!this.selectedStore?.netsuite_enabled;
     },
